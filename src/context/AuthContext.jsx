@@ -47,7 +47,7 @@ export const AuthProvider = ({ children }) => {
     }
 
     if (!matchedUser) {
-      throw new Error('Mobile number not found in Alina Event 2026 Roster. Contact Udit Sharma (8780675140).');
+      throw new Error('Mobile number not found in the Jio Wonderland / RF ESA Day 2026 roster. Contact Udit Sharma (8780675140).');
     }
 
     const syncSession = await loginBusSync(cleanPhone, cleanPin);

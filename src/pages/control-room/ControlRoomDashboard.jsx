@@ -1,17 +1,9 @@
 ﻿import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Users, Bus, Download, RefreshCw, Trash2, Phone, 
+import {
+  Download, RefreshCw, Trash2, Phone,
   CheckCircle2, Edit3
 } from 'lucide-react';
 import * as masterData from '../../utils/masterLogisticData';
-import { supabase } from '../../lib/supabaseClient';
-import {
-  GATE_NAMES,
-  fetchGateTrafficData,
-  getLocalGateTrafficData,
-  saveGateTrafficCells,
-  saveLocalGateTrafficData
-} from '../../lib/gateTraffic';
 import { readBusTelemetry, saveBusTelemetry } from '../../lib/busSync';
 import { normalizeBusTelemetry } from '../../lib/busTelemetry';
 import { useAuth } from '../../context/AuthContext';
@@ -33,13 +25,7 @@ const DEFAULT_GYM_FLEET = [
   { id: 'Gym Bus 14', busNumber: 14, location: 'Mumbai/Thane', routeLabel: 'Mumbai/Thane - Bus 7 (Reserve)', started: false, startedTime: '', reachedJwc: false, reachedJwcTime: '', departedRespective: false, departedRespectiveTime: '', reachedRespective: false, reachedRespectiveTime: '' }
 ];
 
-const FALLBACK_SLOTS = [
-  '15:00', '15:30', '16:00', '16:30', '17:00', '17:30', '18:00', '18:30',
-  '19:00', '19:30', '20:00', '20:30', '21:00', '21:30', '22:00', '22:30',
-  '23:00', '23:30', '00:00'
-];
-
-// Guarantee every bus has a unique numeric bus_number (1 to 10) so clicking one checkbox NEVER selects the whole column
+// Keep each event bus keyed by its assigned number, including non-sequential numbers.
 function normalizeFleet(rawFleet) {
   const list = Array.isArray(rawFleet) && rawFleet.length > 0 ? rawFleet : (masterData.INITIAL_BUS_FLEET || []);
   return list.map(normalizeBusTelemetry);
@@ -48,27 +34,17 @@ function normalizeFleet(rawFleet) {
 export default function ControlRoomDashboard() {
   const { profile } = useAuth();
   const busSyncToken = profile?.bus_sync_token;
-  const timeSlots = masterData.GATE_TIME_SLOTS || FALLBACK_SLOTS;
 
   // Prevent background polling from overwriting user edits while typing
   const lastLocalEditTimeRef = useRef(0);
-  const gateSaveTimerRef = useRef(null);
-  const gateSaveQueueRef = useRef(Promise.resolve());
-  const pendingGateChangesRef = useRef(new Map());
-  const pendingGateSaveRef = useRef(false);
-  const gateChangeVersionRef = useRef(0);
-  const gateFetchInFlightRef = useRef(false);
 
   const safeGetFleet = () => {
     try {
-      const s2 = localStorage.getItem('esa_alina_2026_fleet_v2');
-      if (s2) return normalizeFleet(JSON.parse(s2));
-      const s1 = localStorage.getItem('esa_alina_2026_fleet_v1');
-      if (s1) return normalizeFleet(JSON.parse(s1));
+      return normalizeFleet(masterData.getLiveFleet());
     } catch (error) {
       console.warn('Unable to load cached bus fleet:', error);
     }
-    return normalizeFleet(masterData.getLiveFleet ? masterData.getLiveFleet() : []);
+    return normalizeFleet(masterData.INITIAL_BUS_FLEET || []);
   };
 
   const safeGetUsers = () => (masterData.getProvisionedUsers ? masterData.getProvisionedUsers() : (masterData.INITIAL_ROSTER_USERS || []));
@@ -77,19 +53,18 @@ export default function ControlRoomDashboard() {
     try {
       const s = localStorage.getItem('esa_alina_2026_gymnastic_v1');
       if (s) return JSON.parse(s);
-    } catch (e) {}
+    } catch (error) {
+      console.warn('Unable to load cached gym fleet:', error);
+    }
     return DEFAULT_GYM_FLEET;
   };
 
   const [fleet, setFleet] = useState(safeGetFleet);
   const [gymFleet, setGymFleet] = useState(safeGetGym);
-  const [users, setUsers] = useState(safeGetUsers);
-  const [trafficData, setTrafficData] = useState(() => getLocalGateTrafficData(timeSlots));
+  const [users] = useState(safeGetUsers);
   const [editingBus, setEditingBus] = useState(null);
   const [syncMessage, setSyncMessage] = useState('');
-  const [syncError, setSyncError] = useState('');
   const [busSyncError, setBusSyncError] = useState('');
-  const [trafficLoading, setTrafficLoading] = useState(true);
 
   // SPA Form State for Gymnastic Childrens Tracking
   const [selectedGymBusId, setSelectedGymBusId] = useState('Gym Bus 1');
@@ -97,24 +72,16 @@ export default function ControlRoomDashboard() {
 
   const nowTime = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-  // Save Bus Fleet immediately to all local keys.
+  // Save the current event fleet locally before attempting cloud sync.
   const saveFleetEverywhere = (updatedFleet) => {
     lastLocalEditTimeRef.current = Date.now();
     const cleanFleet = normalizeFleet(updatedFleet);
     setFleet(cleanFleet);
     const jsonStr = JSON.stringify(cleanFleet);
-    localStorage.setItem('esa_alina_2026_fleet_v1', jsonStr);
-    localStorage.setItem('esa_alina_2026_fleet_v2', jsonStr);
+    localStorage.setItem(masterData.FLEET_STORAGE_KEY, jsonStr);
     if (masterData.saveLiveFleet) {
       masterData.saveLiveFleet(cleanFleet);
     }
-  };
-
-  // Keep the draft locally; writes to Supabase are debounced from the input handler.
-  const saveGateEverywhere = (updatedTraffic) => {
-    lastLocalEditTimeRef.current = Date.now();
-    setTrafficData(updatedTraffic);
-    saveLocalGateTrafficData(updatedTraffic);
   };
 
   const persistBusTelemetry = async (busNumber, changes) => {
@@ -132,44 +99,6 @@ export default function ControlRoomDashboard() {
     }
   };
 
-  const queueGateSave = (save) => {
-    const queuedSave = gateSaveQueueRef.current.then(save);
-    gateSaveQueueRef.current = queuedSave
-      .then(() => {
-        setSyncError('');
-        return true;
-      })
-      .catch((error) => {
-        console.error('Gate count sync failed:', error);
-        setSyncMessage('');
-        setSyncError(error.message);
-        return false;
-      });
-    return gateSaveQueueRef.current;
-  };
-
-  const flushPendingGateChanges = async () => {
-    if (pendingGateChangesRef.current.size === 0) return true;
-
-    const changes = Array.from(pendingGateChangesRef.current.values());
-    const version = gateChangeVersionRef.current;
-    const saved = await queueGateSave(() => saveGateTrafficCells(changes));
-
-    if (saved) {
-      for (const change of changes) {
-        const key = `${change.gateName}:${change.timeSlot}`;
-        if (pendingGateChangesRef.current.get(key) === change) {
-          pendingGateChangesRef.current.delete(key);
-        }
-      }
-      if (version === gateChangeVersionRef.current && pendingGateChangesRef.current.size === 0) {
-        pendingGateSaveRef.current = false;
-      }
-    }
-
-    return saved;
-  };
-
   const saveGymEverywhere = (updatedGym) => {
     lastLocalEditTimeRef.current = Date.now();
     setGymFleet(updatedGym);
@@ -180,78 +109,45 @@ export default function ControlRoomDashboard() {
   };
 
   const fetchAllLiveTelemetry = async (force = false) => {
-    if (pendingGateSaveRef.current) {
-      if (!gateSaveTimerRef.current) await flushPendingGateChanges();
-      return false;
-    }
-
-    // Do not overwrite screen if user edited a checkbox or gate input in the last 6 seconds
+    // Do not overwrite the screen immediately after a local bus edit.
     if (!force && Date.now() - lastLocalEditTimeRef.current < 6000) {
       return false;
     }
-    let gateTrafficSynced = false;
-    const gateVersionAtFetchStart = gateChangeVersionRef.current;
     if (!busSyncToken) {
       setFleet(safeGetFleet());
       setGymFleet(safeGetGym());
       setBusSyncError(profile?.bus_sync_warning ? '' : 'Secure bus sync session is missing. Sign out and sign in again.');
-    } else {
-      try {
-        const currentLocal = safeGetFleet();
-        const telemetryRows = await readBusTelemetry(busSyncToken);
-        const mergedFleet = currentLocal.map((localBus) => {
-          const busNumber = Number(localBus.bus_number);
-          const telemetry = telemetryRows.find((row) => Number(row.bus_number) === busNumber);
-          return telemetry ? normalizeBusTelemetry({ ...localBus, ...telemetry }) : localBus;
-        });
-        const jsonStr = JSON.stringify(mergedFleet);
-        localStorage.setItem('esa_alina_2026_fleet_v1', jsonStr);
-        localStorage.setItem('esa_alina_2026_fleet_v2', jsonStr);
-        setFleet(mergedFleet);
-        setGymFleet(safeGetGym());
-        setBusSyncError('');
-      } catch (error) {
-        console.error('Unable to refresh control-room bus telemetry:', error);
-        setBusSyncError(`Could not load bus telemetry from Supabase: ${error.message}`);
-        setFleet(safeGetFleet());
-        setGymFleet(safeGetGym());
-      }
+      return false;
     }
-
-    if (supabase && !gateFetchInFlightRef.current) {
-      gateFetchInFlightRef.current = true;
-      try {
-        const latestTraffic = await fetchGateTrafficData();
-        if (
-          !pendingGateSaveRef.current &&
-          gateVersionAtFetchStart === gateChangeVersionRef.current
-        ) {
-          setTrafficData(latestTraffic);
-          saveLocalGateTrafficData(latestTraffic);
-          setSyncError('');
-          gateTrafficSynced = true;
-        }
-      } catch (error) {
-        console.error('Unable to refresh gate counts from Supabase:', error);
-        setSyncMessage('');
-        setSyncError(error.message);
-      } finally {
-        gateFetchInFlightRef.current = false;
-      }
-    } else if (!supabase) {
-      setSyncError('Supabase is not configured. Gate counts are only available on this device.');
+    try {
+      const currentLocal = safeGetFleet();
+      const telemetryRows = await readBusTelemetry(busSyncToken);
+      const mergedFleet = currentLocal.map((localBus) => {
+        const busNumber = Number(localBus.bus_number);
+        const telemetry = telemetryRows.find((row) => Number(row.bus_number) === busNumber);
+        return telemetry ? normalizeBusTelemetry({ ...localBus, ...telemetry }) : localBus;
+      });
+      const jsonStr = JSON.stringify(mergedFleet);
+      localStorage.setItem(masterData.FLEET_STORAGE_KEY, jsonStr);
+      setFleet(mergedFleet);
+      setGymFleet(safeGetGym());
+      setBusSyncError('');
+      return true;
+    } catch (error) {
+      console.error('Unable to refresh control-room bus telemetry:', error);
+      setBusSyncError(`Could not load bus telemetry from Supabase: ${error.message}`);
+      setFleet(safeGetFleet());
+      setGymFleet(safeGetGym());
+      return false;
     }
-    setTrafficLoading(false);
-    return gateTrafficSynced;
   };
 
   useEffect(() => {
     fetchAllLiveTelemetry(true);
     const handleStorage = () => {
-        if (pendingGateSaveRef.current || Date.now() - lastLocalEditTimeRef.current < 2000) return;
+      if (Date.now() - lastLocalEditTimeRef.current < 2000) return;
       setFleet(safeGetFleet());
       setGymFleet(safeGetGym());
-      setTrafficData(getLocalGateTrafficData(timeSlots));
     };
     window.addEventListener('storage', handleStorage);
 
@@ -262,18 +158,12 @@ export default function ControlRoomDashboard() {
     return () => {
       window.removeEventListener('storage', handleStorage);
       clearInterval(interval);
-      if (gateSaveTimerRef.current) {
-        clearTimeout(gateSaveTimerRef.current);
-        gateSaveTimerRef.current = null;
-        flushPendingGateChanges();
-      }
     };
   }, []);
 
   const handleManualSync = async () => {
-    const gateTrafficSynced = await fetchAllLiveTelemetry(true);
-    if (gateTrafficSynced) {
-      setSyncMessage('Synced latest gate traffic counts!');
+    if (await fetchAllLiveTelemetry(true)) {
+      setSyncMessage('Synced latest bus telemetry!');
       setTimeout(() => setSyncMessage(''), 2500);
     }
   };
@@ -321,30 +211,33 @@ export default function ControlRoomDashboard() {
 
   const handleUpdateBusCounts = async (targetBusNumber, field, val) => {
     const numVal = Math.max(0, Number(val) || 0);
+    const timestamp = nowTime();
     const updated = fleet.map((item, idx) => {
       const itemNum = Number(item.bus_number || item.busNumber || idx + 1);
       if (itemNum === Number(targetBusNumber)) {
-        return { ...item, [field]: numVal, stage5_boarded: true };
+        return { ...item, [field]: numVal, stage5_boarded: true, stage5_time: timestamp };
       }
       return item;
     });
     saveFleetEverywhere(updated);
     if (editingBus && Number(editingBus.bus_number) === Number(targetBusNumber)) {
-      setEditingBus({ ...editingBus, [field]: numVal });
+      setEditingBus({ ...editingBus, [field]: numVal, stage5_time: timestamp });
     }
-    await persistBusTelemetry(targetBusNumber, { [field]: numVal, stage5_boarded: true });
+    await persistBusTelemetry(targetBusNumber, { [field]: numVal, stage5_boarded: true, stage5_time: timestamp });
   };
 
-  // Dedicated Reset Button to delete/clear all Bus IC data back to 00
+  // Reset live telemetry while preserving the assigned event roster.
   const handleResetBusICData = async () => {
-    if (window.confirm('Reset all 10 Bus IC Onward & Return journey checkboxes, times, and passenger counts back to 00?')) {
+    if (window.confirm(`Reset all ${fleet.length} Bus IC journey checkpoints, timestamps, and live headcounts?`)) {
       const resetChanges = {
-        onboard_boys: 0,
-        onboard_girls: 0,
-        onboard_ngo: 0,
-        return_boys: 0,
-        return_girls: 0,
-        return_ngo: 0,
+        onboard_children: 0,
+        onboard_ngo_volunteers: 0,
+        onboard_ril_volunteers: 0,
+        onboard_other_staff: 0,
+        return_children: 0,
+        return_ngo_volunteers: 0,
+        return_ril_volunteers: 0,
+        return_other_staff: 0,
         stage1_reported: false,
         stage1_time: '',
         food_loaded: false,
@@ -355,6 +248,7 @@ export default function ControlRoomDashboard() {
         stage3_time: '',
         stage4_reached_pickup: false,
         stage4_time: '',
+        stage5_time: '',
         stage5_boarded: false,
         stage6_reached_nmacc: false,
         stage6_time: '',
@@ -372,7 +266,7 @@ export default function ControlRoomDashboard() {
         ngo_undertaking_time: ''
       };
       const resetFleet = fleet.map((b, idx) => {
-        const bNum = Number(b.bus_number || idx + 1);
+        const bNum = Number(b.bus_number || b.bus_no || idx + 1);
         return {
           ...b,
           bus_number: bNum,
@@ -386,7 +280,7 @@ export default function ControlRoomDashboard() {
         persistBusTelemetry(bus.bus_number, resetChanges)
       ));
       if (saved.every(Boolean)) {
-        setSyncMessage('All 10 Bus IC data reset and synced to Supabase!');
+        setSyncMessage(`All ${fleet.length} Bus IC records reset and synced to Supabase!`);
         setTimeout(() => setSyncMessage(''), 3000);
       } else {
         setSyncMessage('Reset on this device; one or more bus records failed to sync.');
@@ -394,75 +288,19 @@ export default function ControlRoomDashboard() {
     }
   };
 
-  const handleClearGateTraffic = () => {
-    if (window.confirm('Clear all guest counts for Gates 11, 18, and 20 back to 0?')) {
-      const emptyData = { 'Gate 11': {}, 'Gate 18': {}, 'Gate 20': {} };
-      timeSlots.forEach(slot => {
-        emptyData['Gate 11'][slot] = 0;
-        emptyData['Gate 18'][slot] = 0;
-        emptyData['Gate 20'][slot] = 0;
-      });
-      clearTimeout(gateSaveTimerRef.current);
-      gateSaveTimerRef.current = null;
-      pendingGateChangesRef.current.clear();
-      for (const gateName of GATE_NAMES) {
-        for (const slot of timeSlots) {
-          pendingGateChangesRef.current.set(`${gateName}:${slot}`, {
-            gateName,
-            timeSlot: slot,
-            guestCount: 0
-          });
-        }
-      }
-      pendingGateSaveRef.current = true;
-      gateChangeVersionRef.current += 1;
-      saveGateEverywhere(emptyData);
-      flushPendingGateChanges().then((saved) => {
-        if (saved) {
-          setSyncMessage('All gate guest counts saved as zero.');
-          setTimeout(() => setSyncMessage(''), 3000);
-        }
-      });
-    }
-  };
-
-  // Overwrite same gate & time slot immediately and auto-save so data never vanishes
-  const handleGateInputChange = (gateName, slot, rawValue) => {
-    const cleanNum = rawValue === '' ? 0 : Math.max(0, parseInt(rawValue, 10) || 0);
-    const updated = {
-      ...trafficData,
-      [gateName]: {
-        ...(trafficData[gateName] || {}),
-        [slot]: cleanNum
-      }
-    };
-    saveGateEverywhere(updated);
-    pendingGateChangesRef.current.set(`${gateName}:${slot}`, {
-      gateName,
-      timeSlot: slot,
-      guestCount: cleanNum
-    });
-    pendingGateSaveRef.current = true;
-    gateChangeVersionRef.current += 1;
-    clearTimeout(gateSaveTimerRef.current);
-    gateSaveTimerRef.current = setTimeout(() => {
-      gateSaveTimerRef.current = null;
-      flushPendingGateChanges();
-    }, 500);
-  };
-
   const exportMasterCSV = () => {
-    const headers = "Bus,Depot,NGO,Pickup,BusIC,Phone,ReportedOrigin,DepartedDepot,ReachedPickup,Boys,Girls,NV,TotalPax,ReachedNMACC,SeatedTheater,ReturnDepartedJWC,ReachedDropPoint,UndertakingSigned\n";
+    const headers = "Bus,Site,NGO,Pickup,BusIC,Phone,ReportedOrigin,DepartedDepot,ReachedPickup,Children,NGOVol,RILVol,OtherStaff,TotalPax,ReachedJWC,SeatedTheater,ReturnDepartedJWC,ReachedDropPoint,UndertakingSigned\n";
     const rows = fleet.map((b, idx) => {
-      const bNum = b.bus_number || idx + 1;
-      const boys = Number(b.onboard_boys || 0);
-      const girls = Number(b.onboard_girls || 0);
-      const nv = Number(b.onboard_ngo || 0);
-      return `"Bus #${bNum}","${b.depot || b.origin_depot}","${b.ngo_name || b.ngo}","${b.pickup_point || ''}","${b.bus_ic_name || b.icName}","${b.bus_ic_phone || b.icPhone}","${b.stage1_time || 'No'}","${b.stage3_time || 'No'}","${b.stage4_time || 'No'}",${boys},${girls},${nv},${boys+girls+nv},"${b.stage6_time || 'No'}","${b.stage7_time || 'No'}","${b.return_departed_time || 'No'}","${b.return_drop_time || 'No'}","${b.ngo_undertaking_signed ? 'Yes' : 'No'}"`;
+      const bNum = b.bus_number || b.bus_no || idx + 1;
+      const children = Number(b.onboard_children || 0);
+      const ngoVolunteers = Number(b.onboard_ngo_volunteers || 0);
+      const rilVolunteers = Number(b.onboard_ril_volunteers || 0);
+      const otherStaff = Number(b.onboard_other_staff || 0);
+      return `"Bus #${bNum}","${b.site || b.depot}","${b.ngo_name}","${b.pickup_point || ''}","${b.bus_ic_name}","${b.bus_ic_phone}","${b.stage1_time || 'No'}","${b.stage3_time || 'No'}","${b.stage4_time || 'No'}",${children},${ngoVolunteers},${rilVolunteers},${otherStaff},${children + ngoVolunteers + rilVolunteers + otherStaff},"${b.stage6_time || 'No'}","${b.stage7_time || 'No'}","${b.return_departed_time || 'No'}","${b.return_drop_time || 'No'}","${b.ngo_undertaking_signed ? 'Yes' : 'No'}"`;
     }).join("\n");
     const link = document.createElement("a");
     link.setAttribute("href", "data:text/csv;charset=utf-8," + encodeURIComponent(headers + rows));
-    link.setAttribute("download", "ESA_Alina_2026_Master_Control_Room_Report.csv");
+    link.setAttribute("download", "Jio_Wonderland_2026_Master_Control_Room_Report.csv");
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -471,16 +309,17 @@ export default function ControlRoomDashboard() {
   // =========================================================================
   // 1. ONWARD TRIP DYNAMIC SUMMARY CALCULATIONS
   // =========================================================================
-  const totalBuses = 10;
+  const totalBuses = fleet.length;
   const reportedOriginCount = fleet.filter(b => b.stage1_reported).length;
   const suppliesLoadedCount = fleet.filter(b => b.food_loaded && b.sticker_pasted && b.first_aid_loaded).length;
   const startedFromDepot = fleet.filter(b => b.stage3_departed).length;
   const reachedPickupPoint = fleet.filter(b => b.stage4_reached_pickup).length;
 
-  const totalBoys = fleet.reduce((sum, b) => sum + Number(b.onboard_boys || 0), 0);
-  const totalGirls = fleet.reduce((sum, b) => sum + Number(b.onboard_girls || 0), 0);
-  const totalNV = fleet.reduce((sum, b) => sum + Number(b.onboard_ngo || 0), 0);
-  const totalChildrenAndNV = totalBoys + totalGirls + totalNV;
+  const totalChildren = fleet.reduce((sum, b) => sum + Number(b.onboard_children || 0), 0);
+  const totalNgoVolunteers = fleet.reduce((sum, b) => sum + Number(b.onboard_ngo_volunteers || 0), 0);
+  const totalRilVolunteers = fleet.reduce((sum, b) => sum + Number(b.onboard_ril_volunteers || 0), 0);
+  const totalOtherStaff = fleet.reduce((sum, b) => sum + Number(b.onboard_other_staff || 0), 0);
+  const totalPassengers = totalChildren + totalNgoVolunteers + totalRilVolunteers + totalOtherStaff;
 
   const reachedJwcNmacc = fleet.filter(b => b.stage6_reached_nmacc).length;
   const seatedTheaterCount = fleet.filter(b => b.stage7_seated).length;
@@ -491,6 +330,9 @@ export default function ControlRoomDashboard() {
   const startedFromJwc = fleet.filter(b => b.return_departed).length;
   const reachedDropPoint = fleet.filter(b => b.return_reached_drop).length;
   const undertakingTaken = fleet.filter(b => b.ngo_undertaking_signed).length;
+  const returnHeadcount = fleet.reduce((sum, b) =>
+    sum + Number(b.return_children || 0) + Number(b.return_ngo_volunteers || 0) +
+    Number(b.return_ril_volunteers || 0) + Number(b.return_other_staff || 0), 0);
 
   // =========================================================================
   // 3. GYMNASTIC CHILDRENS TRACKING (14 BUSES) CALCULATIONS
@@ -534,12 +376,6 @@ export default function ControlRoomDashboard() {
     setSyncMessage(`${selectedGymBusId} saved with time (${stamp})!`);
     setTimeout(() => setSyncMessage(''), 2500);
   };
-
-  // Gate Totals
-  const total11 = Object.values(trafficData['Gate 11'] || {}).reduce((a, b) => a + Number(b || 0), 0);
-  const total18 = Object.values(trafficData['Gate 18'] || {}).reduce((a, b) => a + Number(b || 0), 0);
-  const total20 = Object.values(trafficData['Gate 20'] || {}).reduce((a, b) => a + Number(b || 0), 0);
-  const grandTotalGuests = total11 + total18 + total20;
 
   const purpleCardStyle = {
     backgroundColor: '#23074d',
@@ -585,7 +421,6 @@ export default function ControlRoomDashboard() {
           <span className="fw-semibold small">{syncMessage}</span>
         </div>
       )}
-      {syncError && <div className="alert alert-danger py-2 mb-3 shadow-sm">{syncError}</div>}
       {profile?.bus_sync_warning && (
         <div className="alert alert-warning py-2 mb-3 shadow-sm">
           Signed in, but bus cloud sync is unavailable. Journey data will remain on this device until the Supabase Edge Function is deployed.
@@ -618,7 +453,7 @@ export default function ControlRoomDashboard() {
               className="btn btn-danger btn-sm fw-bold px-3 py-1 d-inline-flex align-items-center gap-1 shadow-sm"
             >
               <Trash2 size={14} />
-              <span>Reset All Bus IC Data</span>
+              <span>Reset All Data</span>
             </button>
             <button
               onClick={handleManualSync}
@@ -635,7 +470,7 @@ export default function ControlRoomDashboard() {
             <div style={purpleCardStyle}>
               <div style={labelStyle}>TOTAL BUSES</div>
               <div style={valueStyle}>{totalBuses}</div>
-              <div style={subValueStyle}>Static Registered Fleet</div>
+              <div style={subValueStyle}>Jio Wonderland / RF ESA Day Fleet</div>
             </div>
           </div>
 
@@ -657,10 +492,11 @@ export default function ControlRoomDashboard() {
 
           <div className="col-12 col-md-6 col-lg">
             <div style={purpleCardStyle}>
-              <div style={labelStyle}>CHILDREN COUNT (B | G | NV)</div>
-              <div style={valueStyle}>{totalChildrenAndNV}</div>
+              <div style={labelStyle}>LIVE HEADCOUNT (CHILDREN + STAFF)</div>
+              <div style={valueStyle}>{totalPassengers}</div>
               <div style={subValueStyle}>
-                B: <strong>{totalBoys}</strong> | G: <strong>{totalGirls}</strong> | NV: <strong>{totalNV}</strong>
+                Children: <strong>{totalChildren}</strong> | NGO Vol: <strong>{totalNgoVolunteers}</strong> |
+                RIL Vol: <strong>{totalRilVolunteers}</strong> | Other: <strong>{totalOtherStaff}</strong>
               </div>
             </div>
           </div>
@@ -676,7 +512,7 @@ export default function ControlRoomDashboard() {
       </div>
 
       {/* =====================================================================
-          DIVISION 2: RETURN TRIP SUMMARY (3 DEEP-PURPLE CARDS)
+          DIVISION 2: RETURN TRIP SUMMARY
          ===================================================================== */}
       <div className="mb-4">
         <div className="d-flex align-items-center gap-2 mb-3">
@@ -684,12 +520,12 @@ export default function ControlRoomDashboard() {
             className="badge rounded-pill px-3 py-2 fw-bold text-white shadow-sm"
             style={{ backgroundColor: '#23074d', fontSize: '0.84rem', letterSpacing: '0.04em' }}
           >
-            2. RETURN TRIP SUMMARY (JWC / NMACC ➔ DROP POINT & UNDERTAKING)
+            2. RETURN TRIP SUMMARY (JWC / JIO WORLD GARDEN ➔ DROP POINT & UNDERTAKING)
           </span>
         </div>
 
         <div className="row g-3">
-          <div className="col-12 col-md-4">
+          <div className="col-12 col-md-3">
             <div style={purpleCardStyle}>
               <div style={labelStyle}>BUSES STARTED FROM JWC</div>
               <div style={valueStyle}>{startedFromJwc} / {totalBuses}</div>
@@ -697,7 +533,7 @@ export default function ControlRoomDashboard() {
             </div>
           </div>
 
-          <div className="col-12 col-md-4">
+          <div className="col-12 col-md-3">
             <div style={purpleCardStyle}>
               <div style={labelStyle}>BUSES REACHED AT DROP POINT</div>
               <div style={valueStyle}>{reachedDropPoint} / {totalBuses}</div>
@@ -705,11 +541,18 @@ export default function ControlRoomDashboard() {
             </div>
           </div>
 
-          <div className="col-12 col-md-4">
+          <div className="col-12 col-md-3">
             <div style={purpleCardStyle}>
               <div style={labelStyle}>FEEDBACK & UNDERTAKING TAKEN</div>
               <div style={valueStyle}>{undertakingTaken} / {totalBuses}</div>
               <div style={subValueStyle}>Feedback & Undertaking Collected</div>
+            </div>
+          </div>
+          <div className="col-12 col-md-3">
+            <div style={purpleCardStyle}>
+              <div style={labelStyle}>RETURN HEADCOUNT</div>
+              <div style={valueStyle}>{returnHeadcount}</div>
+              <div style={subValueStyle}>Children, NGO / RIL Volunteers & Other Staff</div>
             </div>
           </div>
         </div>
@@ -729,7 +572,7 @@ export default function ControlRoomDashboard() {
               className="btn btn-danger btn-sm fw-bold px-3 py-1 d-inline-flex align-items-center gap-1 shadow-sm"
             >
               <Trash2 size={14} />
-              <span>Reset Bus IC Data</span>
+              <span>Reset All Data</span>
             </button>
             <span className="badge bg-white text-primary fw-bold px-3 py-2">
               Click any single checkbox to toggle & auto-save
@@ -744,23 +587,24 @@ export default function ControlRoomDashboard() {
                   <th className="text-start ps-3 py-3">BUS & DEPOT</th>
                   <th className="text-start">NGO & PICKUP POINT</th>
                   <th className="text-start">BUS IC & NGO POC</th>
-                  <th>1. REPORTED ORIGIN ({reportedOriginCount}/10)</th>
-                  <th>2. FOOD, STICKER, 1ST AID ({suppliesLoadedCount}/10)</th>
-                  <th>3. STARTED FROM DEPOT ({startedFromDepot}/10)</th>
-                  <th>4. REACHED PICKUP ({reachedPickupPoint}/10)</th>
-                  <th>5. CHILDREN COUNT (B / G / NV)</th>
-                  <th>6. REACHED JWC / NMACC ({reachedJwcNmacc}/10)</th>
-                  <th>7. SEATED THEATER ({seatedTheaterCount}/10)</th>
+                  <th>1. REPORTED ORIGIN ({reportedOriginCount}/{totalBuses})</th>
+                  <th>2. FOOD, STICKER, 1ST AID ({suppliesLoadedCount}/{totalBuses})</th>
+                  <th>3. STARTED FROM DEPOT ({startedFromDepot}/{totalBuses})</th>
+                  <th>4. REACHED PICKUP ({reachedPickupPoint}/{totalBuses})</th>
+                  <th>5. HEADCOUNT (CHILD / NGO / RIL / OTHER)</th>
+                  <th>6. REACHED JWC / NMACC ({reachedJwcNmacc}/{totalBuses})</th>
+                  <th>7. SEATED THEATER ({seatedTheaterCount}/{totalBuses})</th>
                   <th>EDIT</th>
                 </tr>
               </thead>
               <tbody>
                 {fleet.map((bus, index) => {
                   const bNum = Number(bus.bus_number || bus.busNumber || index + 1);
-                  const boys = Number(bus.onboard_boys || 0);
-                  const girls = Number(bus.onboard_girls || 0);
-                  const nv = Number(bus.onboard_ngo || 0);
-                  const rowTotal = boys + girls + nv;
+                  const children = Number(bus.onboard_children || 0);
+                  const ngoVolunteers = Number(bus.onboard_ngo_volunteers || 0);
+                  const rilVolunteers = Number(bus.onboard_ril_volunteers || 0);
+                  const otherStaff = Number(bus.onboard_other_staff || 0);
+                  const rowTotal = children + ngoVolunteers + rilVolunteers + otherStaff;
                   const allSup = bus.food_loaded && bus.sticker_pasted && bus.first_aid_loaded;
 
                   return (
@@ -768,7 +612,7 @@ export default function ControlRoomDashboard() {
                       <td className="text-start ps-3">
                         <div className="fw-bold text-primary">Bus #{bNum}</div>
                         <span className="badge bg-secondary bg-opacity-10 text-dark border small">
-                          {bus.origin_depot || bus.depot || (bNum <= 6 ? 'Anik' : 'Shivaji Nagar')}
+                          {bus.site || bus.depot}
                         </span>
                       </td>
                       <td className="text-start">
@@ -824,11 +668,13 @@ export default function ControlRoomDashboard() {
                       </td>
                       <td>
                         <div className="fw-bold text-dark small">
-                          B:{formatTwoDigits(boys)} | G:{formatTwoDigits(girls)} | NV:{formatTwoDigits(nv)}
+                          C:{formatTwoDigits(children)} | NGO:{formatTwoDigits(ngoVolunteers)} |
+                          RIL:{formatTwoDigits(rilVolunteers)} | O:{formatTwoDigits(otherStaff)}
                         </div>
                         <span className="badge bg-light text-dark border mt-1">
                           Total: {formatTwoDigits(rowTotal)}
                         </span>
+                        <div className="small text-muted font-monospace mt-1">{bus.stage5_time || '--:--'}</div>
                       </td>
                       <td>
                         <input
@@ -875,7 +721,7 @@ export default function ControlRoomDashboard() {
       <div className="card border-0 shadow-sm rounded-3 mb-5 overflow-hidden">
         <div className="card-header bg-success text-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
           <h6 className="fw-bold mb-0">
-            🔄 RETURN JOURNEY LIVE TRACKING (JWC / NMACC ➔ NGO Drop Point & Feedback / Undertaking)
+            🔄 RETURN JOURNEY LIVE TRACKING (JWC / Jio World Garden ➔ NGO Drop Point & Feedback / Undertaking)
           </h6>
           <span className="badge bg-white text-success fw-bold px-3 py-1">
             Live Return Telemetry & Signed Undertaking Status
@@ -888,19 +734,20 @@ export default function ControlRoomDashboard() {
                 <tr>
                   <th className="text-start ps-3 py-3">BUS & NGO</th>
                   <th className="text-start">DROP LOCATION & BUS IC</th>
-                  <th>1. BUS STARTED FROM JWC ({startedFromJwc}/10)</th>
-                  <th>2. RETURN CHILDREN COUNT (B / G / NV)</th>
-                  <th>3. BUS REACHED AT DROP POINT ({reachedDropPoint}/10)</th>
-                  <th>4. FEEDBACK & UNDERTAKING TAKEN ({undertakingTaken}/10)</th>
+                  <th>1. BUS STARTED FROM JWC / JIO WORLD GARDEN ({startedFromJwc}/{totalBuses})</th>
+                  <th>2. RETURN HEADCOUNT (CHILD / NGO / RIL / OTHER)</th>
+                  <th>3. BUS REACHED AT DROP POINT ({reachedDropPoint}/{totalBuses})</th>
+                  <th>4. FEEDBACK & UNDERTAKING TAKEN ({undertakingTaken}/{totalBuses})</th>
                 </tr>
               </thead>
               <tbody>
                 {fleet.map((bus, index) => {
                   const bNum = Number(bus.bus_number || bus.busNumber || index + 1);
-                  const boys = Number(bus.onboard_boys || 0);
-                  const girls = Number(bus.onboard_girls || 0);
-                  const nv = Number(bus.onboard_ngo || 0);
-                  const rowTotal = boys + girls + nv;
+                  const children = Number(bus.return_children || 0);
+                  const ngoVolunteers = Number(bus.return_ngo_volunteers || 0);
+                  const rilVolunteers = Number(bus.return_ril_volunteers || 0);
+                  const otherStaff = Number(bus.return_other_staff || 0);
+                  const rowTotal = children + ngoVolunteers + rilVolunteers + otherStaff;
 
                   return (
                     <tr key={`return-bus-${bNum}`}>
@@ -924,11 +771,15 @@ export default function ControlRoomDashboard() {
                       </td>
                       <td>
                         <div className="fw-bold text-dark small">
-                          B:{formatTwoDigits(boys)} | G:{formatTwoDigits(girls)} | NV:{formatTwoDigits(nv)}
+                          C:{formatTwoDigits(children)} | NGO:{formatTwoDigits(ngoVolunteers)} |
+                          RIL:{formatTwoDigits(rilVolunteers)} | O:{formatTwoDigits(otherStaff)}
                         </div>
                         <span className="badge bg-success bg-opacity-10 text-success border mt-1">
                           Return Total: {formatTwoDigits(rowTotal)}
                         </span>
+                        <div className="small text-muted font-monospace mt-1">
+                          {bus.return_headcount_verified ? `Verified ${bus.return_headcount_time || ''}` : 'Not verified'}
+                        </div>
                       </td>
                       <td>
                         <input
@@ -946,7 +797,7 @@ export default function ControlRoomDashboard() {
                           className="form-check-input"
                           style={{ width: '18px', height: '18px', cursor: 'pointer' }}
                           checked={Boolean(bus.ngo_undertaking_signed)}
-                          onChange={() => handleToggleBusStage(bNum, 'ngo_undertaking_signed', null)}
+                          onChange={() => handleToggleBusStage(bNum, 'ngo_undertaking_signed', 'ngo_undertaking_time')}
                         />
                         <div className="small fw-bold mt-1">
                           {bus.ngo_undertaking_signed ? (
@@ -955,6 +806,10 @@ export default function ControlRoomDashboard() {
                             <span className="text-muted">Pending</span>
                           )}
                         </div>
+                        <div className="small text-muted font-monospace">{bus.ngo_undertaking_time || '--:--'}</div>
+                        {bus.ngo_feedback_note && (
+                          <div className="small text-muted mt-1">{bus.ngo_feedback_note}</div>
+                        )}
                       </td>
                     </tr>
                   );
@@ -974,40 +829,50 @@ export default function ControlRoomDashboard() {
             <div className="modal-content border-0 rounded-4 shadow">
               <div className="modal-header text-white rounded-top-4" style={{ backgroundColor: '#23074d' }}>
                 <h6 className="modal-title fw-bold">
-                  Edit Children & NV Headcount — Bus #{editingBus.bus_number} ({editingBus.ngo_name || editingBus.ngo})
+                  Edit Bus Headcount — Bus #{editingBus.bus_number} ({editingBus.ngo_name})
                 </h6>
                 <button type="button" className="btn-close btn-close-white" onClick={() => setEditingBus(null)}></button>
               </div>
               <div className="modal-body p-4">
                 <div className="row g-3">
-                  <div className="col-4">
-                    <label className="form-label small fw-bold">Boys (B)</label>
+                  <div className="col-6">
+                    <label className="form-label small fw-bold">Children</label>
                     <input
                       type="number"
                       min="0"
                       className="form-control fw-bold text-center fs-5"
-                      value={editingBus.onboard_boys || 0}
-                      onChange={(e) => handleUpdateBusCounts(editingBus.bus_number, 'onboard_boys', e.target.value)}
+                      value={editingBus.onboard_children || 0}
+                      onChange={(e) => handleUpdateBusCounts(editingBus.bus_number, 'onboard_children', e.target.value)}
                     />
                   </div>
-                  <div className="col-4">
-                    <label className="form-label small fw-bold">Girls (G)</label>
+                  <div className="col-6">
+                    <label className="form-label small fw-bold">NGO Volunteers</label>
                     <input
                       type="number"
                       min="0"
                       className="form-control fw-bold text-center fs-5"
-                      value={editingBus.onboard_girls || 0}
-                      onChange={(e) => handleUpdateBusCounts(editingBus.bus_number, 'onboard_girls', e.target.value)}
+                      value={editingBus.onboard_ngo_volunteers || 0}
+                      onChange={(e) => handleUpdateBusCounts(editingBus.bus_number, 'onboard_ngo_volunteers', e.target.value)}
                     />
                   </div>
-                  <div className="col-4">
-                    <label className="form-label small fw-bold">NGO Vol (NV)</label>
+                  <div className="col-6">
+                    <label className="form-label small fw-bold">RIL Volunteers</label>
                     <input
                       type="number"
                       min="0"
                       className="form-control fw-bold text-center fs-5"
-                      value={editingBus.onboard_ngo || 0}
-                      onChange={(e) => handleUpdateBusCounts(editingBus.bus_number, 'onboard_ngo', e.target.value)}
+                      value={editingBus.onboard_ril_volunteers || 0}
+                      onChange={(e) => handleUpdateBusCounts(editingBus.bus_number, 'onboard_ril_volunteers', e.target.value)}
+                    />
+                  </div>
+                  <div className="col-6">
+                    <label className="form-label small fw-bold">Other Staff</label>
+                    <input
+                      type="number"
+                      min="0"
+                      className="form-control fw-bold text-center fs-5"
+                      value={editingBus.onboard_other_staff || 0}
+                      onChange={(e) => handleUpdateBusCounts(editingBus.bus_number, 'onboard_other_staff', e.target.value)}
                     />
                   </div>
                 </div>
@@ -1032,105 +897,13 @@ export default function ControlRoomDashboard() {
          ===================================================================== */}
 
       {/* =====================================================================
-          SECTION 6: GATE SECURITY & GUEST HEADCOUNT LIVE AGGREGATOR (GATES 11, 18, 20)
-         ===================================================================== */}
-      <div id="gate-traffic-section" className="card border-0 shadow-sm rounded-3 mb-5">
-        <div className="card-header bg-dark text-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-          <div className="d-flex align-items-center flex-wrap gap-3">
-            <div className="d-flex align-items-center gap-2">
-              <Users size={20} className="text-warning" />
-              <h6 className="fw-bold mb-0">Gate Security & Guest Headcount Live Aggregator (Gates 11, 18, 20)</h6>
-            </div>
-            <button
-              type="button"
-              onClick={handleClearGateTraffic}
-              className="btn btn-outline-light btn-sm fw-bold px-3 py-1 d-inline-flex align-items-center gap-1 shadow-sm"
-            >
-              <Trash2 size={14} />
-              <span>Reset Gate Counts</span>
-            </button>
-          </div>
-          <div className="d-flex flex-wrap align-items-center gap-2">
-            <span className="badge bg-primary px-3 py-2">Gate 11: {total11}</span>
-            <span className="badge bg-info text-white px-3 py-2">Gate 18: {total18}</span>
-            <span className="badge bg-warning text-dark px-3 py-2">Gate 20: {total20}</span>
-            <span className="badge bg-success fw-bold px-3 py-2">Total Guests Entered: {grandTotalGuests}</span>
-          </div>
-        </div>
-        <div className="card-body p-0">
-          <div className="table-responsive">
-            <table className="table table-bordered table-hover align-middle mb-0 text-center">
-              <thead className="table-light text-uppercase small fw-bold">
-                <tr>
-                  <th className="py-3">Time Slot</th>
-                  <th>Gate 11 Guest Count</th>
-                  <th>Gate 18 Guest Count</th>
-                  <th>Gate 20 Guest Count</th>
-                  <th>Total Guests in Slot</th>
-                </tr>
-              </thead>
-              <tbody>
-                {timeSlots.map((slot) => {
-                  const c11 = Number(trafficData['Gate 11']?.[slot] || 0);
-                  const c18 = Number(trafficData['Gate 18']?.[slot] || 0);
-                  const c20 = Number(trafficData['Gate 20']?.[slot] || 0);
-                  return (
-                    <tr key={slot}>
-                      <td className="font-monospace fw-bold">{slot}</td>
-                      <td>
-                        <input
-                          type="number"
-                          min="0"
-                          className="form-control form-control-sm text-center fw-bold text-primary mx-auto"
-                          style={{ maxWidth: '120px' }}
-                          value={c11 === 0 ? '' : c11}
-                          placeholder="0"
-                          disabled={trafficLoading}
-                          onChange={(e) => handleGateInputChange('Gate 11', slot, e.target.value)}
-                        />
-                      </td>
-                      <td>
-                        <input
-                          type="number"
-                          min="0"
-                          className="form-control form-control-sm text-center fw-bold text-info mx-auto"
-                          style={{ maxWidth: '120px' }}
-                          value={c18 === 0 ? '' : c18}
-                          placeholder="0"
-                          disabled={trafficLoading}
-                          onChange={(e) => handleGateInputChange('Gate 18', slot, e.target.value)}
-                        />
-                      </td>
-                      <td>
-                        <input
-                          type="number"
-                          min="0"
-                          className="form-control form-control-sm text-center fw-bold text-warning mx-auto"
-                          style={{ maxWidth: '120px' }}
-                          value={c20 === 0 ? '' : c20}
-                          placeholder="0"
-                          disabled={trafficLoading}
-                          onChange={(e) => handleGateInputChange('Gate 20', slot, e.target.value)}
-                        />
-                      </td>
-                      <td className="fw-bold text-success bg-success bg-opacity-10">{c11 + c18 + c20}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      {/* =====================================================================
-          SECTION 7: MASTER USER & ROLE MANAGEMENT (20 REGISTERED STAFF)
+          MASTER USER & ROLE MANAGEMENT
          ===================================================================== */}
       <div id="user-management-section" className="card border-0 shadow-sm rounded-3 mb-4">
         <div className="card-header bg-dark text-white py-3 d-flex justify-content-between align-items-center">
           <div>
-            <h6 className="fw-bold mb-1">Alina Event 2026 — Master User & Role Management ({users.length} Registered Staff)</h6>
-            <p className="text-white-50 small mb-0">Staff sign-in is verified by the secure authentication service.</p>
+            <h6 className="fw-bold mb-1">Jio Wonderland / RF ESA Day 2026 — Master User & Role Management ({users.length} Registered Staff)</h6>
+            <p className="text-white-50 small mb-0">All staff sign in with their registered mobile number and event PIN.</p>
           </div>
         </div>
         <div className="card-body p-0">
@@ -1141,8 +914,9 @@ export default function ControlRoomDashboard() {
                   <th className="py-3 ps-3">Full Name</th>
                   <th>Mobile (Login ID)</th>
                   <th>Role</th>
-                  <th>Depot / Bus</th>
-                  <th>Assigned Location & NGO</th>
+                  <th>Site / Depot</th>
+                  <th>Assigned NGO(s)</th>
+                  <th>Assignment</th>
                 </tr>
               </thead>
               <tbody>
@@ -1162,10 +936,11 @@ export default function ControlRoomDashboard() {
                     </td>
                     <td>
                       <span className="badge bg-dark text-white px-2 py-1">
-                        {u.depot || 'All Depots'}
+                        {u.site || u.depot || '—'}
                       </span>
                     </td>
-                    <td className="small text-muted">{u.assigned_location}</td>
+                    <td className="small">{u.ngo_name || '—'}</td>
+                    <td className="small text-muted">{u.assigned_location || u.pickup_point || '—'}</td>
                   </tr>
                 ))}
               </tbody>

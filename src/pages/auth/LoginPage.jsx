@@ -56,8 +56,8 @@ export default function LoginPage() {
             <div className="bg-primary bg-opacity-10 text-primary rounded-circle d-inline-flex p-3 mb-3">
               <Shield size={32} />
             </div>
-            <h4 className="fw-bold text-dark mb-1">RELIANCE ESA</h4>
-            <p className="text-secondary small mb-0">Alina Event Smart Operations Portal • NMACC Mumbai</p>
+            <h4 className="fw-bold text-dark mb-1">JIO WONDERLAND</h4>
+            <p className="text-secondary small mb-0">RF ESA Day 2026 • Mumbai</p>
           </div>
 
           {error && (
@@ -70,7 +70,7 @@ export default function LoginPage() {
           <form onSubmit={handleLogin}>
             <div className="mb-3">
               <label className="form-label small fw-bold text-secondary text-uppercase">
-                Registered Mobile Number
+                Registered Mobile Number (Login ID)
               </label>
               <div className="input-group">
                 <span className="input-group-text bg-light border-end-0 text-secondary">
@@ -99,7 +99,8 @@ export default function LoginPage() {
                 <input
                   type="password"
                   className="form-control bg-light border-start-0 ps-0 fw-semibold"
-                  placeholder="Enter operational PIN"
+                  placeholder="Enter 4-digit event PIN"
+                  maxLength={4}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required

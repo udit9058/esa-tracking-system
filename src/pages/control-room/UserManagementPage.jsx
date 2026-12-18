@@ -2,33 +2,14 @@
 import { Users, FileCheck2, Trash2, PlusCircle, Download, MapPin, X, CheckCircle2 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../../lib/supabaseClient';
 import { ROLES } from '../../utils/roleConfig';
+import { getProvisionedUsers, saveProvisionedUsers } from '../../utils/masterLogisticData';
 
-const DEFAULT_USERS = [
-  {
-    user_id: 'bus-saurabh',
-    full_name: 'Saurabh Thakur',
-    phone: '8219449011',
-    role: ROLES?.BUS_IC || 'bus_ic',
-    role_label: 'Bus Incharge (Bus IC)',
-    assigned_location: 'NMACC Gate 4 Event Zone (Mumbai)',
-    boys_count: 18,
-    girls_count: 14,
-    volunteers_count: 2,
-    status: 'ACTIVE'
-  },
-  {
-    user_id: 'admin-udit',
-    full_name: 'Udit Shyam Sharma (Prime Developer)',
-    phone: '8780675140',
-    role: ROLES?.CONTROL_ROOM_IC || 'control_room_ic',
-    role_label: 'Global Control Room IC',
-    assigned_location: 'Global Command Center',
-    boys_count: 0,
-    girls_count: 0,
-    volunteers_count: 0,
-    status: 'ACTIVE'
-  }
-];
+const DEFAULT_USERS = getProvisionedUsers().map((user) => ({
+  ...user,
+  boys_count: user.children_count || 0,
+  girls_count: 0,
+  volunteers_count: (user.ngo_volunteers || 0) + (user.ril_volunteers || 0)
+}));
 
 export default function UserManagementPage() {
   const [users, setUsers] = useState(DEFAULT_USERS);
@@ -47,17 +28,11 @@ export default function UserManagementPage() {
   const loadData = async () => {
     // Load provisioned users
     try {
-      const savedUsers = JSON.parse(localStorage.getItem('esa_provisioned_users') || '[]');
+      const savedUsers = getProvisionedUsers();
       if (savedUsers.length > 0) {
-        const merged = [...DEFAULT_USERS];
-        savedUsers.forEach((su) => {
-          if (!merged.some((m) => m.phone === su.phone)) {
-            merged.unshift(su);
-          }
-        });
-        setUsers(merged);
+        setUsers(savedUsers);
       } else {
-        localStorage.setItem('esa_provisioned_users', JSON.stringify(DEFAULT_USERS));
+        setUsers(DEFAULT_USERS);
       }
     } catch {
       // ignore
@@ -138,7 +113,7 @@ export default function UserManagementPage() {
 
     const updatedUsers = [created, ...users.filter((u) => u.phone !== cleanPhone)];
     setUsers(updatedUsers);
-    localStorage.setItem('esa_provisioned_users', JSON.stringify(updatedUsers));
+    saveProvisionedUsers(updatedUsers);
 
     if (isSupabaseConfigured && supabase) {
       try {

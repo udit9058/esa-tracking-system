@@ -14,27 +14,26 @@ export default function BusDashboard() {
   const auth = useAuth();
   const userProfile = auth?.profile || auth?.userProfile || {};
 
-  // Detect assigned bus number from profile (e.g., bus_number: 1 or "Bus 01")
   const detectBusNumber = () => {
     if (userProfile?.bus_no || userProfile?.bus_number) {
       return Number(userProfile.bus_no || userProfile.bus_number);
     }
-    const match = String(userProfile?.full_name || userProfile?.depot || '').match(/(\d+)/);
-    return match ? Number(match[1]) : 1;
+    const phone = String(userProfile?.phone || '').replace(/\D/g, '');
+    const rosterUser = masterData.getProvisionedUsers().find((user) =>
+      String(user.phone || '').replace(/\D/g, '') === phone
+    );
+    return Number(rosterUser?.bus_no) || 1;
   };
 
   const assignedBusNum = detectBusNumber();
 
   const loadLocalFleet = () => {
     try {
-      const s2 = localStorage.getItem('esa_alina_2026_fleet_v2');
-      if (s2) return normalizeFleet(JSON.parse(s2));
-      const s1 = localStorage.getItem('esa_alina_2026_fleet_v1');
-      if (s1) return normalizeFleet(JSON.parse(s1));
+      return normalizeFleet(masterData.getLiveFleet());
     } catch (error) {
       console.warn('Unable to load cached bus fleet:', error);
     }
-    return normalizeFleet(masterData.getLiveFleet ? masterData.getLiveFleet() : []);
+    return normalizeFleet(masterData.INITIAL_BUS_FLEET || []);
   };
 
   const [fleet, setFleet] = useState(loadLocalFleet);
@@ -50,13 +49,15 @@ export default function BusDashboard() {
     pickup_point: 'Kurla East - Nadikeshwar Temple Kamgar Nagar Kurla East -24'
   };
 
-  const [boysInput, setBoysInput] = useState(currentBus.onboard_boys ?? 0);
-  const [girlsInput, setGirlsInput] = useState(currentBus.onboard_girls ?? 0);
-  const [nvInput, setNvInput] = useState(currentBus.onboard_ngo ?? 0);
-
-  const [retBoysInput, setRetBoysInput] = useState(currentBus.return_boys ?? currentBus.onboard_boys ?? 0);
-  const [retGirlsInput, setRetGirlsInput] = useState(currentBus.return_girls ?? currentBus.onboard_girls ?? 0);
-  const [retNvInput, setRetNvInput] = useState(currentBus.return_ngo ?? currentBus.onboard_ngo ?? 0);
+  const [childrenInput, setChildrenInput] = useState(currentBus.onboard_children ?? 0);
+  const [ngoVolunteersInput, setNgoVolunteersInput] = useState(currentBus.onboard_ngo_volunteers ?? 0);
+  const [rilVolunteersInput, setRilVolunteersInput] = useState(currentBus.onboard_ril_volunteers ?? 0);
+  const [otherStaffInput, setOtherStaffInput] = useState(currentBus.onboard_other_staff ?? 0);
+  const [returnChildrenInput, setReturnChildrenInput] = useState(currentBus.return_children ?? currentBus.onboard_children ?? 0);
+  const [returnNgoVolunteersInput, setReturnNgoVolunteersInput] = useState(currentBus.return_ngo_volunteers ?? currentBus.onboard_ngo_volunteers ?? 0);
+  const [returnRilVolunteersInput, setReturnRilVolunteersInput] = useState(currentBus.return_ril_volunteers ?? currentBus.onboard_ril_volunteers ?? 0);
+  const [returnOtherStaffInput, setReturnOtherStaffInput] = useState(currentBus.return_other_staff ?? currentBus.onboard_other_staff ?? 0);
+  const [feedbackNote, setFeedbackNote] = useState(currentBus.ngo_feedback_note || '');
 
   const accessToken = userProfile.bus_sync_token;
 
@@ -100,13 +101,27 @@ export default function BusDashboard() {
   }, [accessToken, assignedBusNum]);
 
   useEffect(() => {
-    setBoysInput(currentBus.onboard_boys ?? 0);
-    setGirlsInput(currentBus.onboard_girls ?? 0);
-    setNvInput(currentBus.onboard_ngo ?? 0);
-    setRetBoysInput(currentBus.return_boys ?? currentBus.onboard_boys ?? 0);
-    setRetGirlsInput(currentBus.return_girls ?? currentBus.onboard_girls ?? 0);
-    setRetNvInput(currentBus.return_ngo ?? currentBus.onboard_ngo ?? 0);
-  }, [currentBus.bus_number, currentBus.onboard_boys, currentBus.onboard_girls, currentBus.onboard_ngo, currentBus.return_boys, currentBus.return_girls, currentBus.return_ngo]);
+    setChildrenInput(currentBus.onboard_children ?? 0);
+    setNgoVolunteersInput(currentBus.onboard_ngo_volunteers ?? 0);
+    setRilVolunteersInput(currentBus.onboard_ril_volunteers ?? 0);
+    setOtherStaffInput(currentBus.onboard_other_staff ?? 0);
+    setReturnChildrenInput(currentBus.return_children ?? currentBus.onboard_children ?? 0);
+    setReturnNgoVolunteersInput(currentBus.return_ngo_volunteers ?? currentBus.onboard_ngo_volunteers ?? 0);
+    setReturnRilVolunteersInput(currentBus.return_ril_volunteers ?? currentBus.onboard_ril_volunteers ?? 0);
+    setReturnOtherStaffInput(currentBus.return_other_staff ?? currentBus.onboard_other_staff ?? 0);
+    setFeedbackNote(currentBus.ngo_feedback_note || '');
+  }, [
+    currentBus.bus_number,
+    currentBus.onboard_children,
+    currentBus.onboard_ngo_volunteers,
+    currentBus.onboard_ril_volunteers,
+    currentBus.onboard_other_staff,
+    currentBus.return_children,
+    currentBus.return_ngo_volunteers,
+    currentBus.return_ril_volunteers,
+    currentBus.return_other_staff,
+    currentBus.ngo_feedback_note
+  ]);
 
   const nowTime = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -125,8 +140,7 @@ export default function BusDashboard() {
 
     setFleet(updatedFleet);
     const jsonStr = JSON.stringify(updatedFleet);
-    localStorage.setItem('esa_alina_2026_fleet_v1', jsonStr);
-    localStorage.setItem('esa_alina_2026_fleet_v2', jsonStr);
+    localStorage.setItem(masterData.FLEET_STORAGE_KEY, jsonStr);
 
     if (masterData.saveLiveFleet) {
       masterData.saveLiveFleet(updatedFleet);
@@ -165,56 +179,63 @@ export default function BusDashboard() {
 
   const handleHeadcountChange = (type, rawVal) => {
     const val = rawVal === '' ? 0 : Math.max(0, parseInt(rawVal, 10) || 0);
-    if (type === 'boys') {
-      setBoysInput(rawVal);
-      persistBusChanges({ onboard_boys: val, stage5_boarded: true }, 'Boys count auto-saved!');
-    } else if (type === 'girls') {
-      setGirlsInput(rawVal);
-      persistBusChanges({ onboard_girls: val, stage5_boarded: true }, 'Girls count auto-saved!');
-    } else if (type === 'nv') {
-      setNvInput(rawVal);
-      persistBusChanges({ onboard_ngo: val, stage5_boarded: true }, 'NGO Volunteers count auto-saved!');
-    }
+    const timestamp = nowTime();
+    const fields = {
+      children: ['onboard_children', setChildrenInput, 'Children count auto-saved!'],
+      ngo: ['onboard_ngo_volunteers', setNgoVolunteersInput, 'NGO Volunteers count auto-saved!'],
+      ril: ['onboard_ril_volunteers', setRilVolunteersInput, 'RIL Volunteers count auto-saved!'],
+      other: ['onboard_other_staff', setOtherStaffInput, 'Other staff count auto-saved!']
+    };
+    const [field, setValue, message] = fields[type];
+    setValue(rawVal);
+    persistBusChanges({ [field]: val, stage5_boarded: true, stage5_time: timestamp }, message);
   };
 
   const handleConfirmOnwardHeadcount = () => {
-    const b = Math.max(0, parseInt(boysInput, 10) || 0);
-    const g = Math.max(0, parseInt(girlsInput, 10) || 0);
-    const v = Math.max(0, parseInt(nvInput, 10) || 0);
+    const children = Math.max(0, parseInt(childrenInput, 10) || 0);
+    const ngoVolunteers = Math.max(0, parseInt(ngoVolunteersInput, 10) || 0);
+    const rilVolunteers = Math.max(0, parseInt(rilVolunteersInput, 10) || 0);
+    const otherStaff = Math.max(0, parseInt(otherStaffInput, 10) || 0);
     persistBusChanges({
-      onboard_boys: b,
-      onboard_girls: g,
-      onboard_ngo: v,
-      stage5_boarded: true
-    }, `Onward Headcount Verified (B:${b} | G:${g} | NV:${v}) ✓`);
+      onboard_children: children,
+      onboard_ngo_volunteers: ngoVolunteers,
+      onboard_ril_volunteers: rilVolunteers,
+      onboard_other_staff: otherStaff,
+      stage5_boarded: true,
+      stage5_time: nowTime()
+    }, `Onward Headcount Verified (Children:${children} | NGO:${ngoVolunteers} | RIL:${rilVolunteers}) ✓`);
   };
 
   const handleReturnHeadcountChange = (type, rawVal) => {
     const val = rawVal === '' ? 0 : Math.max(0, parseInt(rawVal, 10) || 0);
-    if (type === 'boys') {
-      setRetBoysInput(rawVal);
-      persistBusChanges({ return_boys: val, onboard_boys: val }, 'Return Boys count auto-saved!');
-    } else if (type === 'girls') {
-      setRetGirlsInput(rawVal);
-      persistBusChanges({ return_girls: val, onboard_girls: val }, 'Return Girls count auto-saved!');
-    } else if (type === 'nv') {
-      setRetNvInput(rawVal);
-      persistBusChanges({ return_ngo: val, onboard_ngo: val }, 'Return Volunteers count auto-saved!');
-    }
+    const fields = {
+      children: ['return_children', 'onboard_children', setReturnChildrenInput, 'Return children count auto-saved!'],
+      ngo: ['return_ngo_volunteers', 'onboard_ngo_volunteers', setReturnNgoVolunteersInput, 'Return NGO volunteer count auto-saved!'],
+      ril: ['return_ril_volunteers', 'onboard_ril_volunteers', setReturnRilVolunteersInput, 'Return RIL volunteer count auto-saved!'],
+      other: ['return_other_staff', 'onboard_other_staff', setReturnOtherStaffInput, 'Return other staff count auto-saved!']
+    };
+    const [returnField, onwardField, setValue, message] = fields[type];
+    setValue(rawVal);
+    persistBusChanges({ [returnField]: val, [onwardField]: val }, message);
   };
 
   const handleConfirmReturnHeadcount = () => {
-    const b = Math.max(0, parseInt(retBoysInput, 10) || 0);
-    const g = Math.max(0, parseInt(retGirlsInput, 10) || 0);
-    const v = Math.max(0, parseInt(retNvInput, 10) || 0);
+    const children = Math.max(0, parseInt(returnChildrenInput, 10) || 0);
+    const ngoVolunteers = Math.max(0, parseInt(returnNgoVolunteersInput, 10) || 0);
+    const rilVolunteers = Math.max(0, parseInt(returnRilVolunteersInput, 10) || 0);
+    const otherStaff = Math.max(0, parseInt(returnOtherStaffInput, 10) || 0);
     persistBusChanges({
-      return_boys: b,
-      return_girls: g,
-      return_ngo: v,
-      onboard_boys: b,
-      onboard_girls: g,
-      onboard_ngo: v
-    }, `Return Headcount Verified (B:${b} | G:${g} | NV:${v}) ✓`);
+      return_children: children,
+      return_ngo_volunteers: ngoVolunteers,
+      return_ril_volunteers: rilVolunteers,
+      return_other_staff: otherStaff,
+      onboard_children: children,
+      onboard_ngo_volunteers: ngoVolunteers,
+      onboard_ril_volunteers: rilVolunteers,
+      onboard_other_staff: otherStaff,
+      return_headcount_verified: true,
+      return_headcount_time: nowTime()
+    }, `Return Headcount Verified (Children:${children} | NGO:${ngoVolunteers} | RIL:${rilVolunteers}) ✓`);
   };
 
   // Helper for light-green background when a checkpoint is checked
@@ -227,8 +248,16 @@ export default function BusDashboard() {
       : { transition: 'all 0.2s ease' };
 
   const allSuppliesDone = Boolean(currentBus.food_loaded && currentBus.sticker_pasted && currentBus.first_aid_loaded);
-  const onwardTotalPax = (parseInt(boysInput, 10) || 0) + (parseInt(girlsInput, 10) || 0) + (parseInt(nvInput, 10) || 0);
-  const returnTotalPax = (parseInt(retBoysInput, 10) || 0) + (parseInt(retGirlsInput, 10) || 0) + (parseInt(retNvInput, 10) || 0);
+  const onwardTotalPax =
+    (parseInt(childrenInput, 10) || 0) +
+    (parseInt(ngoVolunteersInput, 10) || 0) +
+    (parseInt(rilVolunteersInput, 10) || 0) +
+    (parseInt(otherStaffInput, 10) || 0);
+  const returnTotalPax =
+    (parseInt(returnChildrenInput, 10) || 0) +
+    (parseInt(returnNgoVolunteersInput, 10) || 0) +
+    (parseInt(returnRilVolunteersInput, 10) || 0) +
+    (parseInt(returnOtherStaffInput, 10) || 0);
 
   return (
     <div className="container-fluid py-3 px-3 px-md-4" style={{ backgroundColor: '#f8fafc', minHeight: '100vh' }}>
@@ -266,7 +295,7 @@ export default function BusDashboard() {
               journeyTab === 'return' ? 'btn-success text-white' : 'btn-outline-success bg-white'
             }`}
           >
-            🔄 2. RETURN JOURNEY TO DROP POINT (Stages 1 – 4)
+            🔄 2. RETURN JOURNEY FROM JWC / JIO WORLD GARDEN (Stages 1 – 4)
           </button>
         </div>
       </div>
@@ -426,7 +455,7 @@ export default function BusDashboard() {
                 >
                   <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                     <div className="fw-bold text-dark">
-                      5. Bus mein kitne Boys, Girls aur NGO Volunteers hain? (Headcount)
+                      5. Bus mein kitne bachche aur volunteers hain? (Headcount)
                     </div>
                     <span className="badge bg-primary px-3 py-2">
                       Total: {String(onwardTotalPax).padStart(2, '0')}
@@ -434,37 +463,48 @@ export default function BusDashboard() {
                   </div>
 
                   <div className="row g-2 mb-3">
-                    <div className="col-4">
-                      <label className="form-label small fw-bold text-dark mb-1">Boys (Ladke)</label>
+                    <div className="col-6 col-xl-3">
+                      <label className="form-label small fw-bold text-dark mb-1">Children (Bachche)</label>
                       <input
                         type="number"
                         min="0"
                         placeholder="00"
                         className="form-control fw-bold text-center"
-                        value={boysInput === 0 ? '' : boysInput}
-                        onChange={(e) => handleHeadcountChange('boys', e.target.value)}
+                        value={childrenInput === 0 ? '' : childrenInput}
+                        onChange={(e) => handleHeadcountChange('children', e.target.value)}
                       />
                     </div>
-                    <div className="col-4">
-                      <label className="form-label small fw-bold text-dark mb-1">Girls (Ladkiyan)</label>
-                      <input
-                        type="number"
-                        min="0"
-                        placeholder="00"
-                        className="form-control fw-bold text-center"
-                        value={girlsInput === 0 ? '' : girlsInput}
-                        onChange={(e) => handleHeadcountChange('girls', e.target.value)}
-                      />
-                    </div>
-                    <div className="col-4">
+                    <div className="col-6 col-xl-3">
                       <label className="form-label small fw-bold text-dark mb-1">NGO Volunteers</label>
                       <input
                         type="number"
                         min="0"
                         placeholder="00"
                         className="form-control fw-bold text-center"
-                        value={nvInput === 0 ? '' : nvInput}
-                        onChange={(e) => handleHeadcountChange('nv', e.target.value)}
+                        value={ngoVolunteersInput === 0 ? '' : ngoVolunteersInput}
+                        onChange={(e) => handleHeadcountChange('ngo', e.target.value)}
+                      />
+                    </div>
+                    <div className="col-6 col-xl-3">
+                      <label className="form-label small fw-bold text-dark mb-1">RIL Volunteers</label>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="00"
+                        className="form-control fw-bold text-center"
+                        value={rilVolunteersInput === 0 ? '' : rilVolunteersInput}
+                        onChange={(e) => handleHeadcountChange('ril', e.target.value)}
+                      />
+                    </div>
+                    <div className="col-6 col-xl-3">
+                      <label className="form-label small fw-bold text-dark mb-1">Other Staff</label>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="00"
+                        className="form-control fw-bold text-center"
+                        value={otherStaffInput === 0 ? '' : otherStaffInput}
+                        onChange={(e) => handleHeadcountChange('other', e.target.value)}
                       />
                     </div>
                   </div>
@@ -480,6 +520,9 @@ export default function BusDashboard() {
                       ? '✓ Headcount Saved & Verified (Click to Overwrite)'
                       : 'Confirm & Verify Onward Headcount'}
                   </button>
+                  <div className="small text-muted font-monospace mt-2">
+                    Updated: {currentBus.stage5_time || '--:--'}
+                  </div>
                 </div>
 
                 {/* STAGE 6 */}
@@ -552,7 +595,7 @@ export default function BusDashboard() {
             <div className="card border-0 shadow-sm rounded-3 h-100">
               <div className="card-header bg-white py-3 border-bottom">
                 <h6 className="fw-bold text-dark mb-0">
-                  Return Journey Checkpoints (NMACC / JWC ➔ NGO Drop Point) — {currentBus.id}
+                  Return Journey Checkpoints (JWC / Jio World Garden ➔ NGO Drop Point) — {currentBus.id}
                 </h6>
               </div>
               <div className="card-body p-3 p-md-4">
@@ -565,7 +608,7 @@ export default function BusDashboard() {
                 >
                   <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                     <div className="fw-bold text-dark">
-                      1. Wapas jaane ke liye sabhi bachche aur volunteers bus mein baith gaye hain?
+                      1. Wapas jaane ke liye sabhi bachche aur staff bus mein baith gaye hain?
                     </div>
                     <span className="badge bg-success px-3 py-2">
                       Return Total: {String(returnTotalPax).padStart(2, '0')}
@@ -573,37 +616,48 @@ export default function BusDashboard() {
                   </div>
 
                   <div className="row g-2 mb-3">
-                    <div className="col-4">
-                      <label className="form-label small fw-bold text-dark mb-1">Boys (Ladke)</label>
+                    <div className="col-6 col-xl-3">
+                      <label className="form-label small fw-bold text-dark mb-1">Children (Bachche)</label>
                       <input
                         type="number"
                         min="0"
                         placeholder="00"
                         className="form-control fw-bold text-center"
-                        value={retBoysInput === 0 ? '' : retBoysInput}
-                        onChange={(e) => handleReturnHeadcountChange('boys', e.target.value)}
+                        value={returnChildrenInput === 0 ? '' : returnChildrenInput}
+                        onChange={(e) => handleReturnHeadcountChange('children', e.target.value)}
                       />
                     </div>
-                    <div className="col-4">
-                      <label className="form-label small fw-bold text-dark mb-1">Girls (Ladkiyan)</label>
-                      <input
-                        type="number"
-                        min="0"
-                        placeholder="00"
-                        className="form-control fw-bold text-center"
-                        value={retGirlsInput === 0 ? '' : retGirlsInput}
-                        onChange={(e) => handleReturnHeadcountChange('girls', e.target.value)}
-                      />
-                    </div>
-                    <div className="col-4">
+                    <div className="col-6 col-xl-3">
                       <label className="form-label small fw-bold text-dark mb-1">NGO Volunteers</label>
                       <input
                         type="number"
                         min="0"
                         placeholder="00"
                         className="form-control fw-bold text-center"
-                        value={retNvInput === 0 ? '' : retNvInput}
-                        onChange={(e) => handleReturnHeadcountChange('nv', e.target.value)}
+                        value={returnNgoVolunteersInput === 0 ? '' : returnNgoVolunteersInput}
+                        onChange={(e) => handleReturnHeadcountChange('ngo', e.target.value)}
+                      />
+                    </div>
+                    <div className="col-6 col-xl-3">
+                      <label className="form-label small fw-bold text-dark mb-1">RIL Volunteers</label>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="00"
+                        className="form-control fw-bold text-center"
+                        value={returnRilVolunteersInput === 0 ? '' : returnRilVolunteersInput}
+                        onChange={(e) => handleReturnHeadcountChange('ril', e.target.value)}
+                      />
+                    </div>
+                    <div className="col-6 col-xl-3">
+                      <label className="form-label small fw-bold text-dark mb-1">Other Staff</label>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="00"
+                        className="form-control fw-bold text-center"
+                        value={returnOtherStaffInput === 0 ? '' : returnOtherStaffInput}
+                        onChange={(e) => handleReturnHeadcountChange('other', e.target.value)}
                       />
                     </div>
                   </div>
@@ -615,6 +669,9 @@ export default function BusDashboard() {
                   >
                     ✓ Confirm & Save Return Headcount
                   </button>
+                  <div className="small text-muted font-monospace mt-2">
+                    Verified: {currentBus.return_headcount_verified ? currentBus.return_headcount_time || '--:--' : 'Not yet'}
+                  </div>
                 </div>
 
                 {/* RETURN STAGE 2: DEPARTED JWC */}
@@ -624,10 +681,10 @@ export default function BusDashboard() {
                 >
                   <div className="pe-2">
                     <div className="fw-bold text-dark">
-                      2. Show khatam! Bus NMACC (JWC) se wapas drop point ke liye nikal gayi hai
+                      2. Show khatam! Bus JWC / Jio World Garden se drop point ke liye nikal gayi hai
                     </div>
                     <div className="small text-muted">
-                      Bus departed from NMACC / JWC towards NGO drop location
+                      Bus departed from JWC / Jio World Garden towards NGO drop location
                     </div>
                   </div>
                   <div className="d-flex align-items-center gap-2 flex-shrink-0">
@@ -706,9 +763,24 @@ export default function BusDashboard() {
                       className="form-check-input mt-0"
                       style={{ width: '24px', height: '24px', cursor: 'pointer' }}
                       checked={Boolean(currentBus.ngo_undertaking_signed)}
-                      onChange={() => handleCheckboxToggle('ngo_undertaking_signed', null, 'Return Stage 4 (Undertaking Taken)')}
+                      onChange={() => handleCheckboxToggle('ngo_undertaking_signed', 'ngo_undertaking_time', 'Return Stage 4 (Undertaking Taken)')}
                     />
                   </div>
+                </div>
+                <div className="mt-3">
+                  <label className="form-label small fw-bold text-dark mb-1">NGO Feedback / Handover Note</label>
+                  <textarea
+                    className="form-control"
+                    rows="2"
+                    value={feedbackNote}
+                    onChange={(e) => setFeedbackNote(e.target.value)}
+                    onBlur={() => {
+                      if (feedbackNote !== (currentBus.ngo_feedback_note || '')) {
+                        persistBusChanges({ ngo_feedback_note: feedbackNote }, 'Return feedback saved!');
+                      }
+                    }}
+                    placeholder="Yahan feedback ya handover note likhein"
+                  />
                 </div>
               </div>
             </div>

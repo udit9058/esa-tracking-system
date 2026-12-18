@@ -28,7 +28,7 @@ export default function MainLayout({ children }) {
             <div>
               <div className="d-flex align-items-center flex-wrap gap-2">
                 <span className="fw-bold text-primary esa-header-title" style={{ fontSize: '1.05rem' }}>
-                  ESA Smart Portal
+                  Jio Wonderland / RF ESA Day 2026
                 </span>
                 {/* <span className="badge bg-primary-subtle text-primary border border-primary-subtle d-inline-flex align-items-center gap-1 px-2 py-1" style={{ fontSize: '0.7rem' }}>
                   <MapPin size={11} />

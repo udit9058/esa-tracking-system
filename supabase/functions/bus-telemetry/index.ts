@@ -17,9 +17,11 @@ const telemetryFields = new Set([
   "stage3_time",
   "stage4_reached_pickup",
   "stage4_time",
-  "onboard_boys",
-  "onboard_girls",
-  "onboard_ngo",
+  "onboard_children",
+  "onboard_ngo_volunteers",
+  "onboard_ril_volunteers",
+  "onboard_other_staff",
+  "stage5_time",
   "stage5_boarded",
   "stage6_reached_nmacc",
   "stage6_time",
@@ -27,9 +29,10 @@ const telemetryFields = new Set([
   "stage7_time",
   "return_departed",
   "return_departed_time",
-  "return_boys",
-  "return_girls",
-  "return_ngo",
+  "return_children",
+  "return_ngo_volunteers",
+  "return_ril_volunteers",
+  "return_other_staff",
   "return_headcount_verified",
   "return_headcount_time",
   "return_reached_drop",
@@ -189,12 +192,12 @@ Deno.serve(async (request) => {
       }
       const result = user.role === "bus_ic"
         ? await admin
-          .from("bus_telemetry")
+          .from("jio_wonderland_2026_bus_telemetry")
           .select("*")
           .eq("bus_number", user.bus_number)
           .order("bus_number", { ascending: true })
         : await admin
-          .from("bus_telemetry")
+          .from("jio_wonderland_2026_bus_telemetry")
           .select("*")
           .order("bus_number", { ascending: true });
       const { data, error } = result;
@@ -207,8 +210,9 @@ Deno.serve(async (request) => {
         return jsonResponse(403, { error: "This account cannot update bus telemetry." });
       }
       const busNumber = Number(body?.bus_number);
-      if (!Number.isInteger(busNumber) || busNumber < 1 || busNumber > 10) {
-        return jsonResponse(400, { error: "Bus number must be between 1 and 10." });
+      const eventBusNumbers = [1, 2, 3, 4, 11, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 41];
+      if (!Number.isInteger(busNumber) || !eventBusNumbers.includes(busNumber)) {
+        return jsonResponse(400, { error: "Bus number is not part of the Jio Wonderland 2026 fleet." });
       }
       if (user.role === "bus_ic" && busNumber !== user.bus_number) {
         return jsonResponse(403, { error: "You can only update your assigned bus." });
@@ -222,7 +226,7 @@ Deno.serve(async (request) => {
         return jsonResponse(400, { error: "Telemetry contains unsupported fields." });
       }
       const { data, error } = await admin
-        .from("bus_telemetry")
+        .from("jio_wonderland_2026_bus_telemetry")
         .upsert(
           { bus_number: busNumber, ...changes, updated_at: new Date().toISOString() },
           { onConflict: "bus_number" },

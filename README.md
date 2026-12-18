@@ -1,6 +1,8 @@
-# ESA Tracking System
+# Jio Wonderland / RF ESA Day 2026 Tracking System
 
-Bus journey tracking and control-room dashboards for the ESA operations portal.
+Bus journey tracking and control-room dashboards for the 26-bus event fleet.
+Every registered staff member signs in with their 10-digit mobile number and
+the shared event PIN `1234`.
 
 ## Run locally
 
@@ -29,8 +31,8 @@ Bus telemetry is accessed through the Supabase Edge Function; browser clients
 do not receive direct table permissions or the service-role key.
 
 1. Apply the Supabase SQL migrations in `supabase/migrations` in filename order.
-2. Set `BUS_SYNC_PIN` as a Supabase Function secret. Do not commit the PIN or
-   the service-role key.
+2. Set the Supabase Function secret `BUS_SYNC_PIN` to `1234`. Keep the
+   service-role key out of frontend environment variables.
 3. Deploy `supabase/functions/bus-telemetry`:
 
    ```sh
@@ -41,6 +43,9 @@ The function's JWT verification is disabled in `supabase/config.toml` because
 the function validates the phone/PIN itself and issues a short-lived,
 server-backed session token. After deployment, sign out and sign in again on
 each device.
+
+The Jio Wonderland roster migration creates event-specific telemetry storage
+and provisions all 26 Bus ICs plus the seven command/control staff accounts.
 
 ## Verify
 
