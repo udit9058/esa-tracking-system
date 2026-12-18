@@ -2,6 +2,7 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { loginBusSync, logoutBusSync } from '../lib/busSync';
 import { getProvisionedUsers } from '../utils/masterLogisticData';
+import { normalizeMobileNumber } from '../utils/normalizeMobileNumber';
 
 const AuthContext = createContext({});
 const STORAGE_KEY = 'esa_live_session_user_2026';
@@ -27,11 +28,14 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const loginWithPhoneAndPin = async (phoneInput, pinInput) => {
-    const cleanPhone = String(phoneInput).trim().toLowerCase();
+    const cleanPhone = normalizeMobileNumber(phoneInput);
     const cleanPin = String(pinInput).trim();
 
     const roster = getProvisionedUsers();
-    let matchedUser = roster.find((u) => String(u.phone).trim().toLowerCase() === cleanPhone || String(u.user_id).trim().toLowerCase() === cleanPhone);
+    let matchedUser = roster.find((u) =>
+      normalizeMobileNumber(u.phone) === cleanPhone ||
+      String(u.user_id).trim().toLowerCase() === String(phoneInput).trim().toLowerCase()
+    );
 
     if (!matchedUser && isSupabaseConfigured && supabase) {
       try {

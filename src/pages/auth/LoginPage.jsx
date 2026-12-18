@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Shield, Phone, Lock, ArrowRight, AlertCircle, PhoneCall } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ROLES } from '../../utils/roleConfig';
+import { normalizeMobileNumber } from '../../utils/normalizeMobileNumber';
 
 export default function LoginPage() {
   const [phone, setPhone] = useState('');
@@ -16,9 +17,9 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
 
-    const cleanPhone = phone.trim();
-    if (!cleanPhone || cleanPhone.length < 10) {
-      setError('Please enter a valid 10-digit registered mobile number.');
+    const cleanPhone = normalizeMobileNumber(phone);
+    if (cleanPhone.length !== 10) {
+      setError('Enter your 10-digit registered mobile number. If using a country code, use +91 followed by the number.');
       return;
     }
 
@@ -79,10 +80,10 @@ export default function LoginPage() {
                 <input
                   type="tel"
                   className="form-control bg-light border-start-0 ps-0 fw-semibold"
-                  placeholder="Enter 10-digit mobile number"
-                  maxLength={10}
+                  placeholder="10-digit number or +91 followed by number"
+                  maxLength={13}
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 12))}
                   required
                 />
               </div>
