@@ -4,7 +4,7 @@ import {
   CheckCircle2, Edit3
 } from 'lucide-react';
 import * as masterData from '../../utils/masterLogisticData';
-import { readBusTelemetry, saveBusTelemetry } from '../../lib/busSync';
+import { readBusTelemetry, resetAllBusTelemetry, saveBusTelemetry } from '../../lib/busSync';
 import { normalizeBusTelemetry } from '../../lib/busTelemetry';
 import { useAuth } from '../../context/AuthContext';
 
@@ -212,28 +212,42 @@ export default function ControlRoomDashboard() {
   const handleUpdateBusCounts = async (targetBusNumber, field, val) => {
     const numVal = Math.max(0, Number(val) || 0);
     const timestamp = nowTime();
+    const targetBus = fleet.find((item) => Number(item.bus_number) === Number(targetBusNumber));
+    const changes = {
+      [field]: numVal,
+      stage5_boarded: true,
+      stage5_time: timestamp
+    };
+    if (field === 'onboard_boys' || field === 'onboard_girls') {
+      const otherField = field === 'onboard_boys' ? 'onboard_girls' : 'onboard_boys';
+      changes.onboard_children = numVal + Number(targetBus?.[otherField] || 0);
+    }
     const updated = fleet.map((item, idx) => {
       const itemNum = Number(item.bus_number || item.busNumber || idx + 1);
       if (itemNum === Number(targetBusNumber)) {
-        return { ...item, [field]: numVal, stage5_boarded: true, stage5_time: timestamp };
+        return { ...item, ...changes };
       }
       return item;
     });
     saveFleetEverywhere(updated);
     if (editingBus && Number(editingBus.bus_number) === Number(targetBusNumber)) {
-      setEditingBus({ ...editingBus, [field]: numVal, stage5_time: timestamp });
+      setEditingBus({ ...editingBus, ...changes });
     }
-    await persistBusTelemetry(targetBusNumber, { [field]: numVal, stage5_boarded: true, stage5_time: timestamp });
+    await persistBusTelemetry(targetBusNumber, changes);
   };
 
   // Reset live telemetry while preserving the assigned event roster.
   const handleResetBusICData = async () => {
     if (window.confirm(`Reset all ${fleet.length} Bus IC journey checkpoints, timestamps, and live headcounts?`)) {
       const resetChanges = {
+        onboard_boys: 0,
+        onboard_girls: 0,
         onboard_children: 0,
         onboard_ngo_volunteers: 0,
         onboard_ril_volunteers: 0,
         onboard_other_staff: 0,
+        return_boys: 0,
+        return_girls: 0,
         return_children: 0,
         return_ngo_volunteers: 0,
         return_ril_volunteers: 0,
@@ -276,27 +290,28 @@ export default function ControlRoomDashboard() {
         };
       });
       saveFleetEverywhere(resetFleet);
-      const saved = await Promise.all(resetFleet.map((bus) =>
-        persistBusTelemetry(bus.bus_number, resetChanges)
-      ));
-      if (saved.every(Boolean)) {
+      try {
+        await resetAllBusTelemetry(busSyncToken);
+        setBusSyncError('');
         setSyncMessage(`All ${fleet.length} Bus IC records reset and synced to Supabase!`);
         setTimeout(() => setSyncMessage(''), 3000);
-      } else {
-        setSyncMessage('Reset on this device; one or more bus records failed to sync.');
+      } catch (error) {
+        console.error('Unable to reset all bus telemetry:', error);
+        setSyncMessage('');
+        setBusSyncError(`Live data was reset on this device, but cloud reset failed: ${error.message}`);
       }
     }
   };
 
   const exportMasterCSV = () => {
-    const headers = "Bus,Site,NGO,Pickup,BusIC,Phone,ReportedOrigin,DepartedDepot,ReachedPickup,Children,NGOVol,RILVol,OtherStaff,TotalPax,ReachedJWC,SeatedTheater,ReturnDepartedJWC,ReachedDropPoint,UndertakingSigned\n";
+    const headers = "Bus,Site,NGO,Pickup,BusIC,Phone,ReportedOrigin,DepartedDepot,ReachedPickup,OnwardBoys,OnwardGirls,OnwardTotal,ReachedJWC,SeatedTheater,ReturnDepartedJWC,ReturnBoys,ReturnGirls,ReturnTotal,ReachedDropPoint,UndertakingSigned\n";
     const rows = fleet.map((b, idx) => {
       const bNum = b.bus_number || b.bus_no || idx + 1;
-      const children = Number(b.onboard_children || 0);
-      const ngoVolunteers = Number(b.onboard_ngo_volunteers || 0);
-      const rilVolunteers = Number(b.onboard_ril_volunteers || 0);
-      const otherStaff = Number(b.onboard_other_staff || 0);
-      return `"Bus #${bNum}","${b.site || b.depot}","${b.ngo_name}","${b.pickup_point || ''}","${b.bus_ic_name}","${b.bus_ic_phone}","${b.stage1_time || 'No'}","${b.stage3_time || 'No'}","${b.stage4_time || 'No'}",${children},${ngoVolunteers},${rilVolunteers},${otherStaff},${children + ngoVolunteers + rilVolunteers + otherStaff},"${b.stage6_time || 'No'}","${b.stage7_time || 'No'}","${b.return_departed_time || 'No'}","${b.return_drop_time || 'No'}","${b.ngo_undertaking_signed ? 'Yes' : 'No'}"`;
+      const boys = Number(b.onboard_boys || 0);
+      const girls = Number(b.onboard_girls || 0);
+      const returnBoys = Number(b.return_boys || 0);
+      const returnGirls = Number(b.return_girls || 0);
+      return `"Bus #${bNum}","${b.site || b.depot}","${b.ngo_name}","${b.pickup_point || ''}","${b.bus_ic_name}","${b.bus_ic_phone}","${b.stage1_time || 'No'}","${b.stage3_time || 'No'}","${b.stage4_time || 'No'}",${boys},${girls},${boys + girls},"${b.stage6_time || 'No'}","${b.stage7_time || 'No'}","${b.return_departed_time || 'No'}",${returnBoys},${returnGirls},${returnBoys + returnGirls},"${b.return_drop_time || 'No'}","${b.ngo_undertaking_signed ? 'Yes' : 'No'}"`;
     }).join("\n");
     const link = document.createElement("a");
     link.setAttribute("href", "data:text/csv;charset=utf-8," + encodeURIComponent(headers + rows));
@@ -315,11 +330,9 @@ export default function ControlRoomDashboard() {
   const startedFromDepot = fleet.filter(b => b.stage3_departed).length;
   const reachedPickupPoint = fleet.filter(b => b.stage4_reached_pickup).length;
 
-  const totalChildren = fleet.reduce((sum, b) => sum + Number(b.onboard_children || 0), 0);
-  const totalNgoVolunteers = fleet.reduce((sum, b) => sum + Number(b.onboard_ngo_volunteers || 0), 0);
-  const totalRilVolunteers = fleet.reduce((sum, b) => sum + Number(b.onboard_ril_volunteers || 0), 0);
-  const totalOtherStaff = fleet.reduce((sum, b) => sum + Number(b.onboard_other_staff || 0), 0);
-  const totalPassengers = totalChildren + totalNgoVolunteers + totalRilVolunteers + totalOtherStaff;
+  const totalBoys = fleet.reduce((sum, b) => sum + Number(b.onboard_boys || 0), 0);
+  const totalGirls = fleet.reduce((sum, b) => sum + Number(b.onboard_girls || 0), 0);
+  const totalChildren = totalBoys + totalGirls;
 
   const reachedJwcNmacc = fleet.filter(b => b.stage6_reached_nmacc).length;
   const seatedTheaterCount = fleet.filter(b => b.stage7_seated).length;
@@ -330,9 +343,9 @@ export default function ControlRoomDashboard() {
   const startedFromJwc = fleet.filter(b => b.return_departed).length;
   const reachedDropPoint = fleet.filter(b => b.return_reached_drop).length;
   const undertakingTaken = fleet.filter(b => b.ngo_undertaking_signed).length;
-  const returnHeadcount = fleet.reduce((sum, b) =>
-    sum + Number(b.return_children || 0) + Number(b.return_ngo_volunteers || 0) +
-    Number(b.return_ril_volunteers || 0) + Number(b.return_other_staff || 0), 0);
+  const returnBoys = fleet.reduce((sum, b) => sum + Number(b.return_boys || 0), 0);
+  const returnGirls = fleet.reduce((sum, b) => sum + Number(b.return_girls || 0), 0);
+  const returnHeadcount = returnBoys + returnGirls;
 
   // =========================================================================
   // 3. GYMNASTIC CHILDRENS TRACKING (14 BUSES) CALCULATIONS
@@ -492,11 +505,10 @@ export default function ControlRoomDashboard() {
 
           <div className="col-12 col-md-6 col-lg">
             <div style={purpleCardStyle}>
-              <div style={labelStyle}>LIVE HEADCOUNT (CHILDREN + STAFF)</div>
-              <div style={valueStyle}>{totalPassengers}</div>
+              <div style={labelStyle}>LIVE CHILD HEADCOUNT</div>
+              <div style={valueStyle}>{totalChildren}</div>
               <div style={subValueStyle}>
-                Children: <strong>{totalChildren}</strong> | NGO Vol: <strong>{totalNgoVolunteers}</strong> |
-                RIL Vol: <strong>{totalRilVolunteers}</strong> | Other: <strong>{totalOtherStaff}</strong>
+                Boys: <strong>{totalBoys}</strong> | Girls: <strong>{totalGirls}</strong>
               </div>
             </div>
           </div>
@@ -552,7 +564,7 @@ export default function ControlRoomDashboard() {
             <div style={purpleCardStyle}>
               <div style={labelStyle}>RETURN HEADCOUNT</div>
               <div style={valueStyle}>{returnHeadcount}</div>
-              <div style={subValueStyle}>Children, NGO / RIL Volunteers & Other Staff</div>
+              <div style={subValueStyle}>Boys: {returnBoys} | Girls: {returnGirls}</div>
             </div>
           </div>
         </div>
@@ -591,7 +603,7 @@ export default function ControlRoomDashboard() {
                   <th>2. FOOD, STICKER, 1ST AID ({suppliesLoadedCount}/{totalBuses})</th>
                   <th>3. STARTED FROM DEPOT ({startedFromDepot}/{totalBuses})</th>
                   <th>4. REACHED PICKUP ({reachedPickupPoint}/{totalBuses})</th>
-                  <th>5. HEADCOUNT (CHILD / NGO / RIL / OTHER)</th>
+                  <th>5. HEADCOUNT (BOYS / GIRLS / TOTAL)</th>
                   <th>6. REACHED JWC / NMACC ({reachedJwcNmacc}/{totalBuses})</th>
                   <th>7. SEATED THEATER ({seatedTheaterCount}/{totalBuses})</th>
                   <th>EDIT</th>
@@ -600,11 +612,9 @@ export default function ControlRoomDashboard() {
               <tbody>
                 {fleet.map((bus, index) => {
                   const bNum = Number(bus.bus_number || bus.busNumber || index + 1);
-                  const children = Number(bus.onboard_children || 0);
-                  const ngoVolunteers = Number(bus.onboard_ngo_volunteers || 0);
-                  const rilVolunteers = Number(bus.onboard_ril_volunteers || 0);
-                  const otherStaff = Number(bus.onboard_other_staff || 0);
-                  const rowTotal = children + ngoVolunteers + rilVolunteers + otherStaff;
+                  const boys = Number(bus.onboard_boys || 0);
+                  const girls = Number(bus.onboard_girls || 0);
+                  const rowTotal = boys + girls;
                   const allSup = bus.food_loaded && bus.sticker_pasted && bus.first_aid_loaded;
 
                   return (
@@ -668,8 +678,7 @@ export default function ControlRoomDashboard() {
                       </td>
                       <td>
                         <div className="fw-bold text-dark small">
-                          C:{formatTwoDigits(children)} | NGO:{formatTwoDigits(ngoVolunteers)} |
-                          RIL:{formatTwoDigits(rilVolunteers)} | O:{formatTwoDigits(otherStaff)}
+                          Boys: {formatTwoDigits(boys)} | Girls: {formatTwoDigits(girls)}
                         </div>
                         <span className="badge bg-light text-dark border mt-1">
                           Total: {formatTwoDigits(rowTotal)}
@@ -735,7 +744,7 @@ export default function ControlRoomDashboard() {
                   <th className="text-start ps-3 py-3">BUS & NGO</th>
                   <th className="text-start">DROP LOCATION & BUS IC</th>
                   <th>1. BUS STARTED FROM JWC / JIO WORLD GARDEN ({startedFromJwc}/{totalBuses})</th>
-                  <th>2. RETURN HEADCOUNT (CHILD / NGO / RIL / OTHER)</th>
+                  <th>2. RETURN HEADCOUNT (BOYS / GIRLS / TOTAL)</th>
                   <th>3. BUS REACHED AT DROP POINT ({reachedDropPoint}/{totalBuses})</th>
                   <th>4. FEEDBACK & UNDERTAKING TAKEN ({undertakingTaken}/{totalBuses})</th>
                 </tr>
@@ -743,11 +752,9 @@ export default function ControlRoomDashboard() {
               <tbody>
                 {fleet.map((bus, index) => {
                   const bNum = Number(bus.bus_number || bus.busNumber || index + 1);
-                  const children = Number(bus.return_children || 0);
-                  const ngoVolunteers = Number(bus.return_ngo_volunteers || 0);
-                  const rilVolunteers = Number(bus.return_ril_volunteers || 0);
-                  const otherStaff = Number(bus.return_other_staff || 0);
-                  const rowTotal = children + ngoVolunteers + rilVolunteers + otherStaff;
+                  const boys = Number(bus.return_boys || 0);
+                  const girls = Number(bus.return_girls || 0);
+                  const rowTotal = boys + girls;
 
                   return (
                     <tr key={`return-bus-${bNum}`}>
@@ -771,8 +778,7 @@ export default function ControlRoomDashboard() {
                       </td>
                       <td>
                         <div className="fw-bold text-dark small">
-                          C:{formatTwoDigits(children)} | NGO:{formatTwoDigits(ngoVolunteers)} |
-                          RIL:{formatTwoDigits(rilVolunteers)} | O:{formatTwoDigits(otherStaff)}
+                          Boys: {formatTwoDigits(boys)} | Girls: {formatTwoDigits(girls)}
                         </div>
                         <span className="badge bg-success bg-opacity-10 text-success border mt-1">
                           Return Total: {formatTwoDigits(rowTotal)}
@@ -821,7 +827,7 @@ export default function ControlRoomDashboard() {
       </div>
 
       {/* =====================================================================
-          EDIT BUS MODAL (FOR STAGE 5 BOYS / GIRLS / NV HEADCOUNT)
+          EDIT BUS MODAL (FOR STAGE 5 BOYS / GIRLS HEADCOUNT)
          ===================================================================== */}
       {editingBus && (
         <div className="modal d-block" style={{ backgroundColor: 'rgba(0,0,0,0.55)', zIndex: 1055 }}>
@@ -836,45 +842,28 @@ export default function ControlRoomDashboard() {
               <div className="modal-body p-4">
                 <div className="row g-3">
                   <div className="col-6">
-                    <label className="form-label small fw-bold">Children</label>
+                    <label className="form-label small fw-bold">Boys (Ladke)</label>
                     <input
                       type="number"
                       min="0"
                       className="form-control fw-bold text-center fs-5"
-                      value={editingBus.onboard_children || 0}
-                      onChange={(e) => handleUpdateBusCounts(editingBus.bus_number, 'onboard_children', e.target.value)}
+                      value={editingBus.onboard_boys || 0}
+                      onChange={(e) => handleUpdateBusCounts(editingBus.bus_number, 'onboard_boys', e.target.value)}
                     />
                   </div>
                   <div className="col-6">
-                    <label className="form-label small fw-bold">NGO Volunteers</label>
+                    <label className="form-label small fw-bold">Girls (Ladkiyan)</label>
                     <input
                       type="number"
                       min="0"
                       className="form-control fw-bold text-center fs-5"
-                      value={editingBus.onboard_ngo_volunteers || 0}
-                      onChange={(e) => handleUpdateBusCounts(editingBus.bus_number, 'onboard_ngo_volunteers', e.target.value)}
+                      value={editingBus.onboard_girls || 0}
+                      onChange={(e) => handleUpdateBusCounts(editingBus.bus_number, 'onboard_girls', e.target.value)}
                     />
                   </div>
-                  <div className="col-6">
-                    <label className="form-label small fw-bold">RIL Volunteers</label>
-                    <input
-                      type="number"
-                      min="0"
-                      className="form-control fw-bold text-center fs-5"
-                      value={editingBus.onboard_ril_volunteers || 0}
-                      onChange={(e) => handleUpdateBusCounts(editingBus.bus_number, 'onboard_ril_volunteers', e.target.value)}
-                    />
-                  </div>
-                  <div className="col-6">
-                    <label className="form-label small fw-bold">Other Staff</label>
-                    <input
-                      type="number"
-                      min="0"
-                      className="form-control fw-bold text-center fs-5"
-                      value={editingBus.onboard_other_staff || 0}
-                      onChange={(e) => handleUpdateBusCounts(editingBus.bus_number, 'onboard_other_staff', e.target.value)}
-                    />
-                  </div>
+                </div>
+                <div className="small text-muted fw-semibold mt-3">
+                  Total children: {Number(editingBus.onboard_boys || 0) + Number(editingBus.onboard_girls || 0)}
                 </div>
               </div>
               <div className="modal-footer">

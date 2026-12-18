@@ -62,6 +62,24 @@ export async function saveBusTelemetry(accessToken, busNumber, changes) {
   return currentSave;
 }
 
+export async function resetAllBusTelemetry(accessToken) {
+  try {
+    const result = await invokeBusTelemetry({ action: 'reset_all' }, accessToken);
+    if (!result?.ok || result.reset_count !== 26) {
+      throw new Error('Supabase did not confirm reset of all 26 buses.');
+    }
+    return result;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/unsupported.*action|between 1 and 10/i.test(message)) {
+      throw new Error(
+        'The Supabase bus-telemetry function is outdated. Deploy the current bus-telemetry function for the 26-bus fleet, then retry Reset All Data.'
+      );
+    }
+    throw error;
+  }
+}
+
 export async function logoutBusSync(accessToken) {
   return invokeBusTelemetry({ action: 'logout' }, accessToken);
 }

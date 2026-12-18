@@ -17,6 +17,8 @@ const telemetryFields = new Set([
   "stage3_time",
   "stage4_reached_pickup",
   "stage4_time",
+  "onboard_boys",
+  "onboard_girls",
   "onboard_children",
   "onboard_ngo_volunteers",
   "onboard_ril_volunteers",
@@ -29,6 +31,8 @@ const telemetryFields = new Set([
   "stage7_time",
   "return_departed",
   "return_departed_time",
+  "return_boys",
+  "return_girls",
   "return_children",
   "return_ngo_volunteers",
   "return_ril_volunteers",
@@ -42,6 +46,52 @@ const telemetryFields = new Set([
   "ngo_poc_signature",
   "ngo_undertaking_time",
 ]);
+
+const eventBusNumbers = [
+  1, 2, 3, 4, 11, 12, 13, 14, 15, 16, 17, 18,
+  21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 41,
+];
+
+const resetTelemetryFields = {
+  stage1_reported: false,
+  stage1_time: "",
+  food_loaded: false,
+  sticker_pasted: false,
+  first_aid_loaded: false,
+  supplies_issue_reason: "",
+  stage3_departed: false,
+  stage3_time: "",
+  stage4_reached_pickup: false,
+  stage4_time: "",
+  onboard_boys: 0,
+  onboard_girls: 0,
+  onboard_children: 0,
+  onboard_ngo_volunteers: 0,
+  onboard_ril_volunteers: 0,
+  onboard_other_staff: 0,
+  stage5_time: "",
+  stage5_boarded: false,
+  stage6_reached_nmacc: false,
+  stage6_time: "",
+  stage7_seated: false,
+  stage7_time: "",
+  return_departed: false,
+  return_departed_time: "",
+  return_boys: 0,
+  return_girls: 0,
+  return_children: 0,
+  return_ngo_volunteers: 0,
+  return_ril_volunteers: 0,
+  return_other_staff: 0,
+  return_headcount_verified: false,
+  return_headcount_time: "",
+  return_reached_drop: false,
+  return_drop_time: "",
+  ngo_undertaking_signed: false,
+  ngo_feedback_note: "",
+  ngo_poc_signature: "",
+  ngo_undertaking_time: "",
+};
 
 const jsonResponse = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), {
@@ -180,6 +230,23 @@ Deno.serve(async (request) => {
       return jsonResponse(403, { error: "This account cannot access bus telemetry." });
     }
 
+    if (action === "reset_all") {
+      if (user.role !== "control_room_ic") {
+        return jsonResponse(403, { error: "Only Control Room staff can reset all bus telemetry." });
+      }
+      const updatedAt = new Date().toISOString();
+      const resetRows = eventBusNumbers.map((busNumber) => ({
+        bus_number: busNumber,
+        ...resetTelemetryFields,
+        updated_at: updatedAt,
+      }));
+      const { error } = await admin
+        .from("jio_wonderland_2026_bus_telemetry")
+        .upsert(resetRows, { onConflict: "bus_number" });
+      if (error) throw error;
+      return jsonResponse(200, { ok: true, reset_count: resetRows.length });
+    }
+
     if (action === "logout") {
       const { error } = await admin.from("bus_sync_sessions").delete().eq("token_hash", tokenHash);
       if (error) throw error;
@@ -210,7 +277,6 @@ Deno.serve(async (request) => {
         return jsonResponse(403, { error: "This account cannot update bus telemetry." });
       }
       const busNumber = Number(body?.bus_number);
-      const eventBusNumbers = [1, 2, 3, 4, 11, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 31, 32, 33, 34, 35, 36, 37, 41];
       if (!Number.isInteger(busNumber) || !eventBusNumbers.includes(busNumber)) {
         return jsonResponse(400, { error: "Bus number is not part of the Jio Wonderland 2026 fleet." });
       }
