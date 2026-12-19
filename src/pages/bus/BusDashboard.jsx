@@ -275,7 +275,7 @@ export default function BusDashboard() {
               journeyTab === 'return' ? 'btn-success text-white' : 'btn-outline-success bg-white'
             }`}
           >
-            🔄 2. RETURN JOURNEY FROM JWC / JIO WORLD GARDEN (Stages 1 – 4)
+            🔄 2. RETURN JOURNEY FROM JWG / JIO WORLD GARDEN (Stages 1 – 4)
           </button>
         </div>
       </div>
@@ -553,7 +553,7 @@ export default function BusDashboard() {
             <div className="card border-0 shadow-sm rounded-3 h-100">
               <div className="card-header bg-white py-3 border-bottom">
                 <h6 className="fw-bold text-dark mb-0">
-                  Return Journey Checkpoints (JWC / Jio World Garden ➔ NGO Drop Point) — {currentBus.id}
+                  Return Journey Checkpoints (JWG / Jio World Garden ➔ NGO Drop Point) — {currentBus.id}
                 </h6>
               </div>
               <div className="card-body p-3 p-md-4">
@@ -610,17 +610,17 @@ export default function BusDashboard() {
                   </div>
                 </div>
 
-                {/* RETURN STAGE 2: DEPARTED JWC */}
+                {/* RETURN STAGE 2: DEPARTED JWG */}
                 <div
                   className={getBoxClasses(Boolean(currentBus.return_departed))}
                   style={getBoxStyle(Boolean(currentBus.return_departed))}
                 >
                   <div className="pe-2">
                     <div className="fw-bold text-dark">
-                      2. Show khatam! Bus JWC / Jio World Garden se drop point ke liye nikal gayi hai
+                      2. Show khatam! Bus JWG / Jio World Garden se drop point ke liye nikal gayi hai
                     </div>
                     <div className="small text-muted">
-                      Bus departed from JWC / Jio World Garden towards NGO drop location
+                      Bus departed from JWG / Jio World Garden towards NGO drop location
                     </div>
                   </div>
                   <div className="d-flex align-items-center gap-2 flex-shrink-0">
@@ -632,7 +632,7 @@ export default function BusDashboard() {
                       className="form-check-input mt-0"
                       style={{ width: '24px', height: '24px', cursor: 'pointer' }}
                       checked={Boolean(currentBus.return_departed)}
-                      onChange={() => handleCheckboxToggle('return_departed', 'return_departed_time', 'Return Stage 2 (JWC Se Nikal Gayi)')}
+                      onChange={() => handleCheckboxToggle('return_departed', 'return_departed_time', 'Return Stage 2 (JWG Se Nikal Gayi)')}
                     />
                   </div>
                 </div>
@@ -703,7 +703,7 @@ export default function BusDashboard() {
                     />
                   </div>
                 </div>
-                <div className="mt-3">
+                {/* <div className="mt-3">
                   <label className="form-label small fw-bold text-dark mb-1">NGO Feedback / Handover Note</label>
                   <textarea
                     className="form-control"
@@ -717,7 +717,7 @@ export default function BusDashboard() {
                     }}
                     placeholder="Yahan feedback ya handover note likhein"
                   />
-                </div>
+                </div> */}
               </div>
             </div>
           </div>

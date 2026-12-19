@@ -341,7 +341,7 @@ export default function ControlRoomDashboard() {
   // =========================================================================
   // 2. RETURN TRIP DYNAMIC SUMMARY CALCULATIONS
   // =========================================================================
-  const startedFromJwc = fleet.filter(b => b.return_departed).length;
+  const startedFromJwg = fleet.filter(b => b.return_departed).length;
   const reachedDropPoint = fleet.filter(b => b.return_reached_drop).length;
   const undertakingTaken = fleet.filter(b => b.ngo_undertaking_signed).length;
   const returnBoys = fleet.reduce((sum, b) => sum + Number(b.return_boys || 0), 0);
@@ -354,7 +354,7 @@ export default function ControlRoomDashboard() {
   const gymTotal = gymFleet.length;
   const gymStarted = gymFleet.filter(g => g.started).length;
   const gymNotStarted = gymTotal - gymStarted;
-  const gymReachedJwc = gymFleet.filter(g => g.reachedJwc).length;
+  const gymReachedJwg = gymFleet.filter(g => g.reachedJwc).length;
   const gymDepartedRespective = gymFleet.filter(g => g.departedRespective).length;
   const gymReachedRespective = gymFleet.filter(g => g.reachedRespective).length;
 
@@ -541,16 +541,16 @@ export default function ControlRoomDashboard() {
             className="badge rounded-pill px-3 py-2 fw-bold text-white shadow-sm"
             style={{ backgroundColor: '#23074d', fontSize: '0.84rem', letterSpacing: '0.04em' }}
           >
-            2. RETURN TRIP SUMMARY (JWC / JIO WORLD GARDEN ➔ DROP POINT & UNDERTAKING)
+            2. RETURN TRIP SUMMARY (JWG / JIO WORLD GARDEN ➔ DROP POINT & UNDERTAKING)
           </span>
         </div>
 
         <div className="row g-3">
           <div className="col-12 col-md-3">
             <div style={purpleCardStyle}>
-              <div style={labelStyle}>BUSES STARTED FROM JWC</div>
-              <div style={valueStyle}>{startedFromJwc} / {totalBuses}</div>
-              <div style={subValueStyle}>Departed JWC for Return</div>
+              <div style={labelStyle}>BUSES STARTED FROM JWG</div>
+              <div style={valueStyle}>{startedFromJwg} / {totalBuses}</div>
+              <div style={subValueStyle}>Departed from JWG for Return</div>
             </div>
           </div>
 
@@ -742,12 +742,12 @@ export default function ControlRoomDashboard() {
       </div>
 
       {/* =====================================================================
-          SECTION 4: RETURN JOURNEY LIVE TRACKING TABLE (JWC ➔ DROP & UNDERTAKING)
+          SECTION 4: RETURN JOURNEY LIVE TRACKING TABLE (JWG ➔ DROP & UNDERTAKING)
          ===================================================================== */}
       <div className="card border-0 shadow-sm rounded-3 mb-5 overflow-hidden">
         <div className="card-header bg-success text-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
           <h6 className="fw-bold mb-0">
-            🔄 RETURN JOURNEY LIVE TRACKING (JWC / Jio World Garden ➔ NGO Drop Point & Feedback / Undertaking)
+            🔄 RETURN JOURNEY LIVE TRACKING (JWG / Jio World Garden ➔ NGO Drop Point & Feedback / Undertaking)
           </h6>
           <span className="badge bg-white text-success fw-bold px-3 py-1">
             Live Return Telemetry & Signed Undertaking Status
@@ -761,7 +761,7 @@ export default function ControlRoomDashboard() {
                   <th className="text-start ps-3 py-3">BUS & NGO</th>
                   <th className="text-start">DROP LOCATION & BUS IC</th>
                   <th>PLANNED RETURN SCHEDULE</th>
-                  <th>1. BUS STARTED FROM JWC / JIO WORLD GARDEN ({startedFromJwc}/{totalBuses})</th>
+                  <th>1. BUS STARTED FROM JWG / JIO WORLD GARDEN ({startedFromJwg}/{totalBuses})</th>
                   <th>2. RETURN HEADCOUNT (BOYS / GIRLS / TOTAL)</th>
                   <th>3. BUS REACHED AT DROP POINT ({reachedDropPoint}/{totalBuses})</th>
                   <th>4. FEEDBACK & UNDERTAKING TAKEN ({undertakingTaken}/{totalBuses})</th>
