@@ -9,7 +9,7 @@
 export const ROLE_LABELS = {
   [ROLES.BUS_IC]: 'Bus Incharge (Bus IC)',
   [ROLES.NGO_IC]: 'NGO Incharge (NGO IC)',
-  [ROLES.DEPOT_IC]: 'Depot Incharge (Depot IC)',
+  [ROLES.DEPOT_IC]: 'DAIS Incharge (DAIS IC)',
   [ROLES.ZONAL_IC]: 'Zonal Incharge (Zonal IC)',
   [ROLES.CONTROL_ROOM]: 'Global Control Room IC',
 };
@@ -23,8 +23,8 @@ export const ROLE_DEFAULT_ROUTES = {
 };
 
 export const REPORT_STAGES = [
-  { stage: 1, code: 'DEPOT_BUS_IC_ARRIVAL', title: 'Report 1: Bus IC Arrival at Depot', submittedByRole: ROLES.DEPOT_IC },
-  { stage: 2, code: 'DEPOT_READINESS', title: 'Report 2: Depot Readiness Checklist', submittedByRole: ROLES.DEPOT_IC },
+  { stage: 1, code: 'DEPOT_BUS_IC_ARRIVAL', title: 'Report 1: Bus IC Arrival at DAIS', submittedByRole: ROLES.DEPOT_IC },
+  { stage: 2, code: 'DEPOT_READINESS', title: 'Report 2: DAIS Readiness Checklist', submittedByRole: ROLES.DEPOT_IC },
   { stage: 3, code: 'PICKUP_COMPLETED', title: 'Report 3: Pickup Completed', submittedByRole: ROLES.BUS_IC },
   { stage: 4, code: 'STADIUM_ARRIVAL', title: 'Report 4: Stadium Arrival', submittedByRole: ROLES.BUS_IC },
   { stage: 5, code: 'CHILDREN_SEATED', title: 'Report 5: Children Seated Safely', submittedByRole: ROLES.BUS_IC },

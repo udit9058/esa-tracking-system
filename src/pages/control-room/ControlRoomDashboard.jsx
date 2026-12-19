@@ -305,7 +305,7 @@ export default function ControlRoomDashboard() {
   };
 
   const exportMasterCSV = () => {
-    const headers = "Bus,Site,NGO,Pickup,BusIC,Phone,ReportedOrigin,DepartedDepot,ReachedPickup,OnwardBoys,OnwardGirls,OnwardTotal,ReachedJWC,SeatedTheater,ReturnDepartedJWC,ReturnBoys,ReturnGirls,ReturnTotal,ReachedDropPoint,UndertakingSigned\n";
+    const headers = "Bus,Site,NGO,Pickup,BusIC,Phone,ReportedOrigin,DepartedDAIS,ReachedPickup,OnwardBoys,OnwardGirls,OnwardTotal,ReachedJWG,SeatedTheater,ReturnDepartedJWG,ReturnBoys,ReturnGirls,ReturnTotal,ReachedDropPoint,UndertakingSigned\n";
     const rows = fleet.map((b, idx) => {
       const bNum = b.bus_number || b.bus_no || idx + 1;
       const boys = Number(b.onboard_boys || 0);
@@ -451,7 +451,7 @@ export default function ControlRoomDashboard() {
             className="badge rounded-pill px-3 py-2 fw-bold text-white shadow-sm"
             style={{ backgroundColor: '#23074d', fontSize: '0.84rem', letterSpacing: '0.04em' }}
           >
-            1. ONWARD TRIP SUMMARY (DEPOT ➔ PICKUP POINT ➔ JWC / NMACC)
+            1. ONWARD TRIP SUMMARY (DAIS PARKING ➔ PICKUP POINT ➔ JWG)
           </span>
 
           <div className="d-flex flex-wrap align-items-center gap-2">
@@ -490,9 +490,9 @@ export default function ControlRoomDashboard() {
 
           <div className="col-6 col-md-4 col-lg">
             <div style={purpleCardStyle}>
-              <div style={labelStyle}>STARTED FROM DEPOT</div>
+              <div style={labelStyle}>STARTED FROM DAIS</div>
               <div style={valueStyle}>{startedFromDepot} / {totalBuses}</div>
-              <div style={subValueStyle}>Departed from Depots</div>
+              <div style={subValueStyle}>Departed from DAIS parking</div>
             </div>
           </div>
 
@@ -524,9 +524,9 @@ export default function ControlRoomDashboard() {
 
           <div className="col-12 col-md-6 col-lg">
             <div style={purpleCardStyle}>
-              <div style={labelStyle}>REACHED AT JWC / NMACC</div>
+              <div style={labelStyle}>REACHED AT JWG</div>
               <div style={valueStyle}>{reachedJwcNmacc} / {totalBuses}</div>
-              <div style={subValueStyle}>Arrived at JWC / NMACC</div>
+              <div style={subValueStyle}>Arrived at JWG</div>
             </div>
           </div>
         </div>
@@ -585,7 +585,7 @@ export default function ControlRoomDashboard() {
       <div id="onward-tracking-section" className="card border-0 shadow-sm rounded-3 mb-4 overflow-hidden">
         <div className="card-header bg-primary text-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
           <h6 className="fw-bold mb-0">
-            ✈️ ONWARD JOURNEY LIVE TRACKING (Stages 1 to 7 — Origin / Kurla Depot ➔ Pickup ➔ JWC / NMACC)
+            ✈️ ONWARD JOURNEY LIVE TRACKING (Stages 1 to 7 — DAIS Parking ➔ Pickup ➔ JWG)
           </h6>
           <div className="d-flex align-items-center gap-2">
             <button
@@ -605,15 +605,15 @@ export default function ControlRoomDashboard() {
             <table className="table table-bordered table-hover align-middle mb-0 text-center">
               <thead className="table-light text-uppercase small fw-bold">
                 <tr>
-                  <th className="text-start ps-3 py-3">BUS & DEPOT</th>
+                  <th className="text-start ps-3 py-3">BUS & DAIS</th>
                   <th className="text-start">NGO, PICKUP & BUS ALLOCATION</th>
                   <th className="text-start">BUS IC & NGO / RIL SPOC</th>
                   <th>1. REPORTED ORIGIN ({reportedOriginCount}/{totalBuses})</th>
                   <th>2. FOOD, STICKER, 1ST AID ({suppliesLoadedCount}/{totalBuses})</th>
-                  <th>3. STARTED FROM DEPOT ({startedFromDepot}/{totalBuses})</th>
+                  <th>3. STARTED FROM DAIS ({startedFromDepot}/{totalBuses})</th>
                   <th>4. REACHED PICKUP ({reachedPickupPoint}/{totalBuses})</th>
                   <th>5. HEADCOUNT (BOYS / GIRLS / TOTAL)</th>
-                  <th>6. REACHED JWC / NMACC ({reachedJwcNmacc}/{totalBuses})</th>
+                  <th>6. REACHED JWG ({reachedJwcNmacc}/{totalBuses})</th>
                   <th>7. SEATED THEATER ({seatedTheaterCount}/{totalBuses})</th>
                   <th>EDIT</th>
                 </tr>
@@ -871,7 +871,7 @@ export default function ControlRoomDashboard() {
               <div className="modal-body p-4">
                 <div className="row g-3">
                   <div className="col-6">
-                    <label className="form-label small fw-bold">Boys (Ladke)</label>
+                    <label className="form-label small fw-bold">Boys</label>
                     <input
                       type="number"
                       min="0"
@@ -881,7 +881,7 @@ export default function ControlRoomDashboard() {
                     />
                   </div>
                   <div className="col-6">
-                    <label className="form-label small fw-bold">Girls (Ladkiyan)</label>
+                    <label className="form-label small fw-bold">Girls</label>
                     <input
                       type="number"
                       min="0"
@@ -932,7 +932,7 @@ export default function ControlRoomDashboard() {
                   <th className="py-3 ps-3">Full Name</th>
                   <th>Mobile (Login ID)</th>
                   <th>Role</th>
-                  <th>Site / Depot</th>
+                  <th>Site / DAIS</th>
                   <th>Assigned NGO(s)</th>
                   <th>Assignment</th>
                 </tr>

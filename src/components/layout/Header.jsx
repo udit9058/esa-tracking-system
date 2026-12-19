@@ -23,7 +23,7 @@ export default function Header({ onToggleSidebar }) {
             <div className="d-flex align-items-center gap-2">
               <span className="fw-bold text-primary fs-6">Jio Wonderland / RF ESA Day 2026</span>
               <span className="badge bg-primary-subtle text-primary border border-primary-subtle d-none d-sm-inline-flex align-items-center gap-1">
-                <MapPin size={12} /> Jio World Centre, Mumbai
+                <MapPin size={12} /> JWG, Mumbai
               </span>
             </div>
             {isDevSession && (

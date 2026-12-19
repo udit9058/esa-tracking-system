@@ -123,13 +123,13 @@ export default function SubmitReportPage() {
   };
 
   const stageTitles = {
-    1: 'Stage 1: Bus IC Arrival at Depot',
+    1: 'Stage 1: Bus IC Arrival at DAIS',
     2: 'Stage 2: Student Boarding & Headcount Verification (Yes/No Confirmation)',
-    3: 'Stage 3: Convoy Departure from Depot to Wankhede Stadium',
+    3: 'Stage 3: Convoy Departure from DAIS Parking to Wankhede Stadium',
     4: 'Stage 4: Stadium Arrival & Security Checkpoint Clearing',
     5: 'Stage 5: Seating & Snack Distribution inside Stadium',
     6: 'Stage 6: Match Conclusion & Return Boarding',
-    7: 'Stage 7: Safe Return & Final Reconciliation at Depot',
+    7: 'Stage 7: Safe Return & Final Reconciliation at DAIS',
   };
 
   return (

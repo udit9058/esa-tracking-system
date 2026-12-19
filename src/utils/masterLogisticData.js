@@ -102,7 +102,7 @@ const commandRoster = [
   { full_name: 'Mr. Birendra Kalhan', phone: '9029080111', role_label: 'Over All Incharge', assigned_location: 'Overall Event Command', site: 'All Sites', ngo_name: 'All NGOs' },
   { full_name: 'Mr. Imran Sutar', phone: '7021797186', role_label: 'Zone IC-1', assigned_location: 'Pratham Organization, Dnyanprasarak Shiksha Sanstha, Oscar Foundation', site: 'Zone 1', ngo_name: 'Pratham Organization, Dnyanprasarak Shiksha Sanstha, Oscar Foundation' },
   { full_name: 'Mr. Jasmeet Banga', phone: '9773145313', role_label: 'Zone IC-2', assigned_location: 'Rayat Shikshan Sanstha, Reliance Foundation - ECCE', site: 'Zone 2', ngo_name: 'Rayat Shikshan Sanstha, Reliance Foundation - ECCE' },
-  { full_name: 'Mr Adrin Fernando', phone: '8657392736', role_label: 'Depot IC', assigned_location: 'DAIS', site: 'DAIS', ngo_name: 'All NGOs' },
+  { full_name: 'Mr Adrin Fernando', phone: '8657392736', role_label: 'DAIS IC', assigned_location: 'DAIS', site: 'DAIS', ngo_name: 'All NGOs' },
   { full_name: 'Mr. Saurabh Thakur', phone: '9213004210', role_label: 'Control Room Officer -1', assigned_location: 'Control Room', site: 'Control Room', ngo_name: 'All NGOs' },
   { full_name: 'Mr. Udit Sharma', phone: '8780675140', role_label: 'Control Room Officer -2', assigned_location: 'Control Room', site: 'Control Room', ngo_name: 'All NGOs' },
   { full_name: 'Mr. Yash Gusain', phone: '8755992889', role_label: 'Traffic', assigned_location: 'Traffic Control', site: 'Traffic', ngo_name: 'All NGOs' }

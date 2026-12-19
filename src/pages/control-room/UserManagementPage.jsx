@@ -19,7 +19,7 @@ export default function UserManagementPage() {
     full_name: '',
     phone: '',
     role: ROLES?.BUS_IC || 'bus_ic',
-    assigned_location: 'NMACC Gate 4 Event Zone (Mumbai)',
+    assigned_location: 'JWG Gate 4 Event Zone (Mumbai)',
     boys_count: 18,
     girls_count: 14,
     volunteers_count: 2
@@ -66,7 +66,7 @@ export default function UserManagementPage() {
             girls_count: r.girls_count || 14,
             volunteers_count: r.volunteers_count || 2,
             total_pax: (r.boys_count || 18) + (r.girls_count || 14) + (r.volunteers_count || 2),
-            location: 'NMACC Gate 4 Event Zone (Mumbai)',
+            location: 'JWG Gate 4 Event Zone (Mumbai)',
             created_at: r.created_at || new Date().toISOString()
           }));
           allReports = [...formatted, ...allReports];
@@ -94,7 +94,7 @@ export default function UserManagementPage() {
     const roleMap = {
       [ROLES?.BUS_IC || 'bus_ic']: 'Bus Incharge (Bus IC)',
       ngo_ic: 'NGO Coordinator (NGO IC)',
-      depot_ic: 'Depot Incharge (Depot IC)',
+      depot_ic: 'DAIS Incharge (DAIS IC)',
       [ROLES?.CONTROL_ROOM_IC || 'control_room_ic']: 'Global Control Room IC'
     };
 
@@ -135,7 +135,7 @@ export default function UserManagementPage() {
       full_name: '',
       phone: '',
       role: ROLES?.BUS_IC || 'bus_ic',
-      assigned_location: 'NMACC Gate 4 Event Zone (Mumbai)',
+      assigned_location: 'JWG Gate 4 Event Zone (Mumbai)',
       boys_count: 18,
       girls_count: 14,
       volunteers_count: 2
@@ -195,7 +195,7 @@ export default function UserManagementPage() {
       r.girls_count ?? 14,
       r.volunteers_count ?? 2,
       r.total_pax ?? 34,
-      `"${r.location || 'NMACC Gate 4 Event Zone (Mumbai)'}"`,
+      `"${r.location || 'JWG Gate 4 Event Zone (Mumbai)'}"`,
       `"${r.created_at}"`
     ]);
 
@@ -215,7 +215,7 @@ export default function UserManagementPage() {
         <div>
           <h4 className="fw-bold text-dark mb-1">User & Role Management & Audit Logs</h4>
           <p className="text-secondary small mb-0">
-            Provision Bus ICs, NGO ICs, and Depot ICs, and export live CSV audit logs.
+            Provision Bus ICs, NGO ICs, and DAIS ICs, and export live CSV audit logs.
           </p>
         </div>
         <div className="d-flex gap-2">
@@ -281,7 +281,7 @@ export default function UserManagementPage() {
                 >
                   <option value={ROLES?.BUS_IC || 'bus_ic'}>Bus Incharge (Bus IC)</option>
                   <option value="ngo_ic">NGO Coordinator (NGO IC)</option>
-                  <option value="depot_ic">Depot Incharge (Depot IC)</option>
+                  <option value="depot_ic">DAIS Incharge (DAIS IC)</option>
                   <option value={ROLES?.CONTROL_ROOM_IC || 'control_room_ic'}>Global Control Room IC</option>
                 </select>
               </div>
@@ -461,7 +461,7 @@ export default function UserManagementPage() {
                       <td>
                         <div className="d-flex align-items-center gap-1 text-dark small fw-semibold">
                           <MapPin size={14} className="text-danger flex-shrink-0" />
-                          <span>{rep.location || 'NMACC Gate 4 Event Zone (Mumbai)'}</span>
+                          <span>{rep.location || 'JWG Gate 4 Event Zone (Mumbai)'}</span>
                         </div>
                       </td>
                       <td>

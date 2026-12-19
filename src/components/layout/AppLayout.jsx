@@ -32,7 +32,7 @@ export default function MainLayout({ children }) {
                 </span>
                 {/* <span className="badge bg-primary-subtle text-primary border border-primary-subtle d-inline-flex align-items-center gap-1 px-2 py-1" style={{ fontSize: '0.7rem' }}>
                   <MapPin size={11} />
-                  <span>NMACC, Mumbai</span>
+                  <span>JWG, Mumbai</span>
                 </span> */}
               </div>
               <div className="text-muted d-md-none" style={{ fontSize: '0.7rem' }}>

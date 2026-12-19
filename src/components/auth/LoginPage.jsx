@@ -44,7 +44,7 @@ export default function Login() {
             <Shield size={32} />
           </div>
           <h3 className="fw-bold text-dark mb-1">RELIANCE ESA</h3>
-          <p className="text-muted small mb-0">Alina Event Smart Operations Portal • NMACC Mumbai</p>
+          <p className="text-muted small mb-0">Alina Event Smart Operations Portal • JWG Mumbai</p>
         </div>
 
         {error && (

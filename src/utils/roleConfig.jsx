@@ -8,6 +8,6 @@
 export const ROLE_LABELS = {
   bus_ic: 'Bus Incharge (Bus IC)',
   ngo_ic: 'NGO Coordinator (NGO IC)',
-  depot_ic: 'Depot Incharge (Depot IC)',
+  depot_ic: 'DAIS Incharge (DAIS IC)',
   control_room_ic: 'Global Control Room IC'
 };

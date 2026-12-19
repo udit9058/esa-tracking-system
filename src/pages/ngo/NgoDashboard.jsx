@@ -21,7 +21,7 @@ export default function NgoDashboard() {
             <thead className="table-light">
               <tr>
                 <th>Bus Number</th>
-                <th>Depot</th>
+                <th>DAIS</th>
                 <th>Expected Boys</th>
                 <th>Expected Girls</th>
                 <th>Total Children</th>
@@ -40,7 +40,7 @@ export default function NgoDashboard() {
                 assignments.map((a) => (
                   <tr key={a.id}>
                     <td className="fw-bold text-primary">{a.buses?.bus_number}</td>
-                    <td>{a.buses?.depots?.depot_name}</td>
+                    <td>DAIS Parking</td>
                     <td>{a.expected_boys}</td>
                     <td>{a.expected_girls}</td>
                     <td className="fw-bold">{(a.expected_boys || 0) + (a.expected_girls || 0)}</td>

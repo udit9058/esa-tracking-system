@@ -49,8 +49,8 @@ each device.
 
 The Jio Wonderland roster migrations create event-specific telemetry storage
 and provision all 27 Bus ICs plus the seven command/control staff accounts.
-Live onward and return child headcounts track boys and girls separately; each
-trip total is calculated from those two counts. Volunteer and staff counts
+Live onward and return child headcounts track children by group; each
+trip total is calculated from those counts. Volunteer and staff counts
 remain in the roster as reference data and are not included in live headcounts.
 Control Room reset clears all 27 buses' telemetry in one authorized operation
 while preserving the assigned roster.

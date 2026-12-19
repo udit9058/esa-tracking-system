@@ -264,7 +264,7 @@ export default function BusDashboard() {
               journeyTab === 'onward' ? 'btn-primary text-white' : 'btn-outline-primary bg-white'
             }`}
           >
-            ✈️ 1. ONWARD JOURNEY TO NMACC (Stages 1 – 7)
+            ✈️ 1. ONWARD JOURNEY TO JWG (Stages 1 – 7)
           </button>
         </div>
         <div className="col-12 col-md-6">
@@ -281,7 +281,7 @@ export default function BusDashboard() {
       </div>
 
       {/* =====================================================================
-          TAB 1: ONWARD JOURNEY TO NMACC (STAGES 1 - 7 IN EASY HINGLISH)
+          TAB 1: ONWARD JOURNEY TO JWG (STAGES 1 - 7 IN EASY HINGLISH)
          ===================================================================== */}
       {journeyTab === 'onward' && (
         <div className="row g-4">
@@ -290,7 +290,7 @@ export default function BusDashboard() {
             <div className="card border-0 shadow-sm rounded-3 h-100">
               <div className="card-header bg-white py-3 border-bottom">
                 <h6 className="fw-bold text-dark mb-0">
-                  Onward Checkpoints (Origin Depot ➔ Pickup Point) — {currentBus.id}{currentBus.batch ? ` • ${currentBus.batch}` : ''}
+                  Onward Checkpoints (DAIS Parking ➔ Pickup Point) — {currentBus.id}{currentBus.batch ? ` • ${currentBus.batch}` : ''}
                 </h6>
               </div>
               <div className="card-body p-3 p-md-4">
@@ -301,10 +301,10 @@ export default function BusDashboard() {
                 >
                   <div className="pe-2">
                     <div className="fw-bold text-dark">
-                      1. Bus depot par pahunch gayi hai (Bus IC ne report kiya)
+                      1. Bus DAIS parking par pahunch gayi hai (Bus IC ne report kiya)
                     </div>
                     <div className="small text-muted">
-                      {currentBus.depot || 'Anik Depot'} / Kurla Bus Depot (LBS Rd, Kurla 400070)
+                      DAIS parking
                     </div>
                   </div>
                   <div className="d-flex align-items-center gap-2 flex-shrink-0">
@@ -316,7 +316,7 @@ export default function BusDashboard() {
                       className="form-check-input mt-0"
                       style={{ width: '24px', height: '24px', cursor: 'pointer' }}
                       checked={Boolean(currentBus.stage1_reported)}
-                      onChange={() => handleCheckboxToggle('stage1_reported', 'stage1_time', 'Stage 1 (Depot Pohoch Gaye)')}
+                      onChange={() => handleCheckboxToggle('stage1_reported', 'stage1_time', 'Stage 1 (DAIS par pahunch gaye)')}
                     />
                   </div>
                 </div>
@@ -367,10 +367,10 @@ export default function BusDashboard() {
                 >
                   <div className="pe-2">
                     <div className="fw-bold text-dark">
-                      3. Bus depot se NGO pickup point ke liye nikal gayi hai
+                      3. Bus DAIS parking se NGO pickup point ke liye nikal gayi hai
                     </div>
                     <div className="small text-muted">
-                      Departed {currentBus.depot || 'Anik / Kurla Bus Depot'} towards NGO Pickup
+                      Departed from DAIS parking towards NGO Pickup
                     </div>
                   </div>
                   <div className="d-flex align-items-center gap-2 flex-shrink-0">
@@ -382,7 +382,7 @@ export default function BusDashboard() {
                       className="form-check-input mt-0"
                       style={{ width: '24px', height: '24px', cursor: 'pointer' }}
                       checked={Boolean(currentBus.stage3_departed)}
-                      onChange={() => handleCheckboxToggle('stage3_departed', 'stage3_time', 'Stage 3 (Depot Se Nikal Gayi)')}
+                      onChange={() => handleCheckboxToggle('stage3_departed', 'stage3_time', 'Stage 3 (DAIS se nikal gayi)')}
                     />
                   </div>
                 </div>
@@ -424,7 +424,7 @@ export default function BusDashboard() {
             <div className="card border-0 shadow-sm rounded-3 h-100">
               <div className="card-header bg-white py-3 border-bottom">
                 <h6 className="fw-bold text-dark mb-0">
-                  Onward Headcount & NMACC Arrival (Stages 5 – 7)
+                  Onward Headcount & JWG Arrival (Stages 5 – 7)
                 </h6>
               </div>
               <div className="card-body p-3 p-md-4">
@@ -435,7 +435,7 @@ export default function BusDashboard() {
                 >
                   <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                     <div className="fw-bold text-dark">
-                      5. Bus mein kitne ladke aur ladkiyan hain? (Headcount)
+                      5. Bus mein kitne bacche hain? (Headcount)
                     </div>
                     <span className="badge bg-primary px-3 py-2">
                       Total: {String(onwardTotalPax).padStart(2, '0')}
@@ -444,7 +444,7 @@ export default function BusDashboard() {
 
                   <div className="row g-2 mb-3">
                     <div className="col-6">
-                      <label className="form-label small fw-bold text-dark mb-1">Boys (Ladke)</label>
+                      <label className="form-label small fw-bold text-dark mb-1">Boys</label>
                       <input
                         type="number"
                         min="0"
@@ -455,7 +455,7 @@ export default function BusDashboard() {
                       />
                     </div>
                     <div className="col-6">
-                      <label className="form-label small fw-bold text-dark mb-1">Girls (Ladkiyan)</label>
+                      <label className="form-label small fw-bold text-dark mb-1">Girls</label>
                       <input
                         type="number"
                         min="0"
@@ -490,10 +490,10 @@ export default function BusDashboard() {
                 >
                   <div className="pe-2">
                     <div className="fw-bold text-dark">
-                      6. Bus NMACC (Jio World Centre) pahunch gayi hai
+                      6. Bus JWG pahunch gayi hai
                     </div>
                     <div className="small text-muted">
-                      Bus Reached Safely at NMACC / JWC Venue
+                      Bus Reached Safely at JWG
                     </div>
                   </div>
                   <div className="d-flex align-items-center gap-2 flex-shrink-0">
@@ -505,7 +505,7 @@ export default function BusDashboard() {
                       className="form-check-input mt-0"
                       style={{ width: '24px', height: '24px', cursor: 'pointer' }}
                       checked={Boolean(currentBus.stage6_reached_nmacc)}
-                      onChange={() => handleCheckboxToggle('stage6_reached_nmacc', 'stage6_time', 'Stage 6 (NMACC Pohoch Gayi)')}
+                      onChange={() => handleCheckboxToggle('stage6_reached_nmacc', 'stage6_time', 'Stage 6 (JWG pahunch gayi)')}
                     />
                   </div>
                 </div>
@@ -519,7 +519,7 @@ export default function BusDashboard() {
                 >
                   <div className="pe-2">
                     <div className="fw-bold text-dark">
-                      7. Sabhi bacche NMACC Theatre mein baith gaye hain
+                      7. Sabhi bacche JWG venue mein baith gaye hain
                     </div>
                     <div className="small text-muted">
                       All children safely escorted and seated inside theater
@@ -566,7 +566,7 @@ export default function BusDashboard() {
                 >
                   <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                     <div className="fw-bold text-dark">
-                      1. Wapas jaane ke liye sabhi ladke aur ladkiyan bus mein baith gaye hain?
+                      1. Wapas jaane ke liye sabhi bacche bus mein baith gaye hain?
                     </div>
                     <span className="badge bg-success px-3 py-2">
                       Return Total: {String(returnTotalPax).padStart(2, '0')}
@@ -575,7 +575,7 @@ export default function BusDashboard() {
 
                   <div className="row g-2 mb-3">
                     <div className="col-6">
-                      <label className="form-label small fw-bold text-dark mb-1">Boys (Ladke)</label>
+                      <label className="form-label small fw-bold text-dark mb-1">Boys</label>
                       <input
                         type="number"
                         min="0"
@@ -586,7 +586,7 @@ export default function BusDashboard() {
                       />
                     </div>
                     <div className="col-6">
-                      <label className="form-label small fw-bold text-dark mb-1">Girls (Ladkiyan)</label>
+                      <label className="form-label small fw-bold text-dark mb-1">Girls</label>
                       <input
                         type="number"
                         min="0"
